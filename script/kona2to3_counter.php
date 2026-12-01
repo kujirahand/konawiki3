@@ -59,6 +59,19 @@ foreach ($k2->query('SELECT id, name FROM logs ORDER BY id') as $r) {
 }
 $k2s = new PDO('sqlite:' . $kona2_sub_file);
 $k2s->setAttribute(PDO::ATTR_ERRMODE, PDO::ERRMODE_EXCEPTION);
+foreach (['mcounter_total', 'mcounter_day'] as $tbl) {
+    $n = $k2s->query(
+        "SELECT COUNT(*) FROM sqlite_master WHERE type='table' AND name='$tbl'"
+    )->fetchColumn();
+    if ($n == 0) {
+        fwrite(STDERR, "KonaWiki2 sub DB has no table: $tbl (nothing to migrate)\n");
+        exit(1);
+    }
+}
+if (!$pages) {
+    fwrite(STDERR, "KonaWiki2 logs is empty (nothing to migrate)\n");
+    exit(1);
+}
 $totals = []; // [id, total, mtime]
 foreach ($k2s->query('SELECT log_id, total, mtime FROM mcounter_total ORDER BY log_id') as $r) {
     if (!isset($valid_ids[intval($r['log_id'])])) {
@@ -154,8 +167,14 @@ try {
             unlink($info_file);
             echo "info.sqlite: removed an empty file (no tables)\n";
             $need_template = true;
-        } elseif (!table_exists($idb, 'pages')) {
-            $need_template = true;
+        } else {
+            // 必要なテーブルのどれかが欠けていたらテンプレートで補う
+            foreach (['pages', 'page_history', 'tags', 'users', 'meta', 'email_logs'] as $tbl) {
+                if (!table_exists($idb, $tbl)) {
+                    $need_template = true;
+                    break;
+                }
+            }
         }
     } else {
         $need_template = true;
@@ -173,65 +192,82 @@ try {
             echo "info.sqlite: initialized from template/info.sql\n";
         }
     }
-    if ($idb !== null) {
-        $rows = $idb->query('SELECT page_id, name FROM pages')->fetchAll(PDO::FETCH_ASSOC);
-        $map = []; // old_id => new_id
-        foreach ($rows as $r) {
-            $name = $r['name'];
-            if (isset($pages[$name]) && intval($r['page_id']) !== intval($pages[$name])) {
-                $map[intval($r['page_id'])] = intval($pages[$name]);
+    if ($idb === null) {
+        // テンプレートが無いなどで pages を用意できない場合は、page_id と
+        // カウンターが対応しない状態を作らないよう、ここで中止する
+        fwrite(STDERR, "info.sqlite is not ready; aborted before seeding counters.\n");
+        exit(1);
+    }
+    // --- IDの付け替え計画を作る ---
+    // 対象: 旧IDと違うIDで登録済みの移行対象ページ、および、
+    //       他ページの旧IDを占有している無関係なページ (新しいIDへ退避)
+    $rows = $idb->query('SELECT page_id, name FROM pages')->fetchAll(PDO::FETCH_ASSOC);
+    $by_id = [];   // cur_id => name
+    $by_name = []; // name => cur_id
+    foreach ($rows as $r) {
+        $by_id[intval($r['page_id'])] = $r['name'];
+        $by_name[$r['name']] = intval($r['page_id']);
+    }
+    $legacy_max = intval(max($pages));
+    $cur_max = $by_id ? intval(max(array_keys($by_id))) : 0;
+    $fresh = max($legacy_max, $cur_max) + 1; // 退避先IDの採番
+    $moves = []; // cur_id => final_id
+    foreach ($pages as $name => $lid) {
+        $lid = intval($lid);
+        if (isset($by_name[$name]) && $by_name[$name] !== $lid) {
+            $moves[$by_name[$name]] = $lid;
+        }
+        if (isset($by_id[$lid]) && $by_id[$lid] !== $name) {
+            // 旧IDの占有者は退避 (そのページ自身が移行対象で移動予定の場合を除く)
+            if (!isset($moves[$lid])) {
+                $moves[$lid] = $fresh++;
             }
         }
-        if ($map) {
-            $offset = 1000000;
-            $idb->beginTransaction();
-            $idb->exec('CREATE TEMP TABLE idmap (old_id INTEGER PRIMARY KEY, new_id INTEGER)');
-            $st = $idb->prepare('INSERT INTO idmap VALUES (?, ?)');
-            foreach ($map as $old => $new) {
-                $st->execute([$old, $new]);
-            }
-            foreach (['pages', 'page_history', 'tags'] as $tbl) {
-                if (!table_exists($idb, $tbl)) {
-                    continue;
-                }
-                $idb->exec("UPDATE $tbl SET page_id = page_id + $offset
-                            WHERE page_id IN (SELECT old_id FROM idmap)");
-                $idb->exec("UPDATE $tbl SET page_id =
-                              (SELECT new_id FROM idmap WHERE old_id = page_id - $offset)
-                            WHERE page_id >= $offset AND page_id - $offset IN (SELECT old_id FROM idmap)");
-            }
-            $idb->commit();
-            echo "info.sqlite: remapped " . count($map) . " page ids to legacy ids\n";
-        }
-        // 旧IDが無関係な新規ページに使われていたら、そのページを新しいIDへ退避する
+    }
+    if ($moves) {
+        // 一時IDは既存ID・最終IDの最大値より上から行ごとに割り当てる
+        // (固定オフセット方式だと大きなIDがある環境で衝突するため)
+        $temp_base = max($fresh, intval(max(array_values($moves)))) + 1;
         $idb->beginTransaction();
-        $max_id = intval($idb->query('SELECT COALESCE(MAX(page_id), 0) FROM pages')->fetchColumn());
-        $next_id = max($max_id, intval(max($pages))) + 1;
-        $st_find = $idb->prepare('SELECT name FROM pages WHERE page_id = ?');
-        $st_move = $idb->prepare('UPDATE pages SET page_id = ? WHERE page_id = ?');
-        foreach ($pages as $name => $lid) {
-            $st_find->execute([intval($lid)]);
-            $occupant = $st_find->fetchColumn();
-            if ($occupant !== false && $occupant !== $name) {
-                $st_move->execute([$next_id, intval($lid)]);
-                echo "info.sqlite: moved '$occupant' from legacy id $lid to $next_id\n";
-                $next_id++;
-            }
+        $idb->exec('CREATE TEMP TABLE idmap (old_id INTEGER PRIMARY KEY, tmp_id INTEGER, new_id INTEGER)');
+        $st = $idb->prepare('INSERT INTO idmap VALUES (?, ?, ?)');
+        $tmp = $temp_base;
+        foreach ($moves as $old => $new) {
+            $st->execute([$old, $tmp++, $new]);
         }
-        // 全ページを旧IDで登録 (既存はそのまま)
-        $now = time();
-        $st_ins = $idb->prepare(
-            'INSERT OR IGNORE INTO pages (page_id, name, ctime, mtime) VALUES (?, ?, ?, ?)'
-        );
-        foreach ($pages as $name => $lid) {
-            $st_ins->execute([intval($lid), $name, $now, $now]);
+        foreach (['pages', 'page_history', 'tags'] as $tbl) {
+            if (!table_exists($idb, $tbl)) {
+                continue;
+            }
+            $idb->exec("UPDATE $tbl SET page_id =
+                          (SELECT tmp_id FROM idmap WHERE old_id = page_id)
+                        WHERE page_id IN (SELECT old_id FROM idmap)");
+            $idb->exec("UPDATE $tbl SET page_id =
+                          (SELECT new_id FROM idmap WHERE tmp_id = page_id)
+                        WHERE page_id IN (SELECT tmp_id FROM idmap)");
         }
         $idb->commit();
-        $n_pages = $idb->query('SELECT COUNT(*) FROM pages')->fetchColumn();
-        echo "info.sqlite: $n_pages pages registered\n";
+        echo "info.sqlite: remapped " . count($moves) . " page ids to legacy ids\n";
     }
-} catch (Exception $e) {
-    echo "info.sqlite setup failed: " . $e->getMessage() . "\n";
+    // 全ページを旧IDで登録 (既存はそのまま)
+    $idb->beginTransaction();
+    $now = time();
+    $st_ins = $idb->prepare(
+        'INSERT OR IGNORE INTO pages (page_id, name, ctime, mtime) VALUES (?, ?, ?, ?)'
+    );
+    foreach ($pages as $name => $lid) {
+        $st_ins->execute([intval($lid), $name, $now, $now]);
+    }
+    $idb->commit();
+    $n_pages = $idb->query('SELECT COUNT(*) FROM pages')->fetchColumn();
+    echo "info.sqlite: $n_pages pages registered\n";
+} catch (Throwable $e) {
+    if (isset($idb) && $idb instanceof PDO && $idb->inTransaction()) {
+        $idb->rollBack();
+    }
+    fwrite(STDERR, "info.sqlite setup failed: " . $e->getMessage() . "\n");
+    fwrite(STDERR, "Aborted before seeding counters.\n");
+    exit(1);
 }
 
 // ---------- 4) subdb.sqlite ----------
@@ -261,11 +297,15 @@ if (file_exists($schema_file)) {
         ON counter_month (page_id, year, month)');
 }
 $pdo->beginTransaction();
+// mtime は、採用した value の側のものを残す (値と時刻の対応を壊さない)
 $stmt_total = $pdo->prepare(
     'INSERT INTO counter (page_id, value, mtime) VALUES (?, ?, ?)
      ON CONFLICT(page_id) DO UPDATE SET
        value = MAX(value, excluded.value),
-       mtime = MAX(mtime, excluded.mtime)'
+       mtime = CASE
+         WHEN excluded.value > value THEN excluded.mtime
+         WHEN excluded.value = value THEN MAX(mtime, excluded.mtime)
+         ELSE mtime END'
 );
 foreach ($totals as $row) {
     $stmt_total->execute($row);
@@ -274,7 +314,10 @@ $stmt_month = $pdo->prepare(
     'INSERT INTO counter_month (page_id, year, month, value, mtime) VALUES (?, ?, ?, ?, ?)
      ON CONFLICT(page_id, year, month) DO UPDATE SET
        value = MAX(value, excluded.value),
-       mtime = MAX(mtime, excluded.mtime)'
+       mtime = CASE
+         WHEN excluded.value > value THEN excluded.mtime
+         WHEN excluded.value = value THEN MAX(mtime, excluded.mtime)
+         ELSE mtime END'
 );
 foreach ($monthly as $row) {
     $stmt_month->execute($row);
