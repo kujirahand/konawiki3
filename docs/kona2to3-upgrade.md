@@ -12,6 +12,7 @@ KonaWiki2 で運用していたサイトを KonaWiki3 へ移行する手順を�
 | go.php の短縮URL(ID指定) | `data/alias.json` に ID→ページ名を登録する |
 | ページID | `data/.kona3_page_id.json` (legacy page IDs) で旧IDを固定する |
 | #counter の実績 | `script/kona2to3_counter.php` で subdb.sqlite へ移行する |
+| 添付ファイル | `script/kona2to3_attach.php` でページごとのフォルダへ振り分ける |
 | 設定 | `kona3dir.def.php` と `private/kona3conf.json.php` を用意する |
 
 ## 1. ページテキストの変換
@@ -126,9 +127,26 @@ define('KONA3_DIR_CACHE',   __DIR__ . '/cache-v3');
 
 サイトのタイトルやスキンなどを指定します。移行先の private フォルダに置いてください(移行スクリプトの対象フォルダと同じ場所です)。
 
-## 6. 移行後の確認
+## 6. 添付ファイルの引き継ぎ
+
+KonaWiki2 の添付ファイルは、DB の `attach` テーブルで「ページID → 添付ID → 元ファイル名」を管理し、実ファイルは添付フォルダ内に `<添付ID>.<拡張子>` で保存されています。KonaWiki3 ではページのデータフォルダ (`data/<ページ名>/`) にファイルを置く方式のため、振り分けが必要です。
+
+```sh
+php script/kona2to3_attach.php /path/to/konawiki2/data /path/to/konawiki2/attach /path/to/kona3dir.def.php
+```
+
+- 第1引数: KonaWiki2 の `konawiki.db` があるフォルダ
+- 第2引数: KonaWiki2 の添付フォルダ (サイトによって場所が異なります。`konawiki.ini.php` の `dir.attach` を確認してください)
+- 処理内容
+  - 各添付を `data/<ページ名>/<元ファイル名>` へコピーする
+  - 移行先に同名で内容の異なるファイルがある場合は上書きせず、名前を変えてコピーする (再実行しても安全)
+  - 実ファイルが見つからない行と、DB に無い実ファイルは、最後に一覧で報告する
+- ページ内の添付一覧は `#attachfiles` プラグインで表示できます (KonaWiki2 と同名のプラグインを用意しました)
+
+## 7. 移行後の確認
 
 - 主要ページが表示され、タイトルとスキンが設定どおりになっていること
 - `go.php?{旧ID}` が全件、正しいページへリダイレクトすること
 - #counter を置いたページで、移行した累計値が表示され、アクセスで加算されること
 - カウンター履歴(ログイン後、#counter のリンク先)で月別の値が見えること
+- #attachfiles を置いたページで、移行した添付ファイル(画像・PDF)が表示・ダウンロードできること
