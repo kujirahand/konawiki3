@@ -17,6 +17,7 @@ function kona3_action_show($actionMode = "")
 
     // check login
     kona3show_check_private($page);
+    kona3show_check_page_private($page);
 
     // data/alias-show.json による常時エイリアス変換
     kona3show_redirect_alias_json($page);
@@ -267,6 +268,34 @@ function kona3show_check_private($page, $showLoginLink = TRUE)
             );
             exit;
         }
+    }
+}
+
+/**
+ * ページ単位の非公開 (メタの private フラグ) のチェック
+ * 非公開ページを未ログインで開くと、wiki_private と同じ 403 を返す。
+ */
+function kona3show_check_page_private($page, $showLoginLink = TRUE)
+{
+    if (kona3static_isStaticMode()) {
+        return;
+    }
+    if (kona3db_isPagePrivate($page) && !kona3isLogin()) {
+        header('HTTP/1.0 403 Forbidden');
+        if (!$showLoginLink) { // for FILE
+            echo "Forbidden";
+            exit;
+        }
+        // show login page
+        $url = kona3getPageURL($page, "login");
+        $msg_private = lang('Private Mode');
+        $msg_please_login = lang('Please login.');
+        kona3error(
+            $page,
+            "<div>$msg_private</div><div>&nbsp;</div>" .
+                "<div><a href='$url'>$msg_please_login</a></div>"
+        );
+        exit;
     }
 }
 

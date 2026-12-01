@@ -37,6 +37,10 @@ function kona3_action_search() {
     foreach ($result as $f) {
       $path = str_replace("$path_data/", "", $f);
       $path = preg_replace('/\.(txt|md)$/', '', $path);
+      // 非公開ページは未ログインの検索結果から除外する
+      if (!kona3isLogin() && kona3db_isPagePrivate($path)) {
+        continue;
+      }
       $url = kona3getPageURL($path);
       $res[] = ["url" => $url, "name" => $path];
     }

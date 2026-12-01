@@ -119,9 +119,14 @@ function kona3plugins_ls_execute($args) {
         $files = array_reverse($files);
     }
 
+    $is_login = kona3isLogin();
     $code = "<ul>";
     foreach ($files as $f) {
         $name = kona3getWikiName($f);
+        // 非公開ページは未ログインの一覧から除外する (ディレクトリは対象外)
+        if (!$is_login && !is_dir($f) && kona3db_isPagePrivate($name)) {
+            continue;
+        }
         $url = kona3getPageURL($name);
         $name = htmlentities($name, ENT_QUOTES, 'UTF-8');
         // ディレクトリならリンクを表示
