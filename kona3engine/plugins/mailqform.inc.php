@@ -1,7 +1,108 @@
 <?php
 /** konawiki plugins -- メールでアンケートを送信する
  * [書式] #mailqform(to_email,subject,options...)
+ * - 項目名=選択肢1|選択肢2 ... セレクトボックス
+ * - @質問=答え ... いたずら送信防止用の質問
+ * - ユーザー登録を許可している場合 (allow_add_user)、送信先は管理者 (admin_email) に限る
+ * - KonaWiki記法/Markdownのページ、#include で取り込んだページのどちらでも使える
  */
+
+include_once dirname(__DIR__) . '/kona3parser.inc.php';
+include_once dirname(__DIR__) . '/kona3parser_md.inc.php';
+include_once __DIR__ . '/include.inc.php';
+
+/** リクエストパラメータを文字列で取得する (配列が渡された場合は空文字にする) */
+function kona3plugins_mailqform_param($key, $def = '')
+{
+  $v = kona3param($key, $def);
+  if (is_array($v) || is_object($v)) {
+    return $def;
+  }
+  return (string)$v;
+}
+
+/** ユーザー登録が可能な設定のとき、送信先が管理者以外なら FALSE を返す */
+function kona3plugins_mailqform_canSendTo($to)
+{
+  if (!kona3getConf('allow_add_user', FALSE)) {
+    return TRUE;
+  }
+  $admin_email = trim((string)kona3getConf('admin_email', ''));
+  if ($admin_email === '') {
+    return FALSE;
+  }
+  return strcasecmp(trim($to), $admin_email) === 0;
+}
+
+/** フォーム定義が書かれているファイルを、dataフォルダ相対のページ名で返す。
+ * #include で取り込み中なら取り込み中のファイル (拡張子付き)、それ以外は現在ページ。 */
+function kona3plugins_mailqform_getSource()
+{
+  global $kona3_include_file_stack, $kona3conf;
+
+  if (!empty($kona3_include_file_stack)) {
+    $data = realpath(KONA3_DIR_DATA);
+    $real = realpath(end($kona3_include_file_stack));
+    if ($data !== false && $real !== false) {
+      $data = rtrim($data, '/\\') . DIRECTORY_SEPARATOR;
+      if (strpos($real, $data) === 0) {
+        $rel = str_replace('\\', '/', substr($real, strlen($data)));
+        // enc_pagename 有効時はディスク上の名前がエンコード済みなので、ページ名の形式に戻す
+        if (!empty($kona3conf['enc_pagename'])) {
+          $rel = implode('/', array_map('urldecode', explode('/', $rel)));
+        }
+        return $rel;
+      }
+    }
+  }
+  return kona3getPage();
+}
+
+/** ページ名 (拡張子付きも可) から本文を読み込み、プラグイン定義を含むトークン列を返す */
+function kona3plugins_mailqform_loadTokens($src)
+{
+  $name = kona3plugins_include_normalize_path(str_replace('\\', '/', $src));
+  if ($name === false || $name === '') {
+    return null;
+  }
+  $fname = kona3plugins_include_find_wiki_file($name);
+  if ($fname === false) {
+    return null;
+  }
+  $text = kona3lock_load($fname);
+  if ($text === false || $text === null) {
+    return null;
+  }
+
+  $is_md = (strtolower(kona3getFileExt($fname)) === 'md');
+  // 拡張子なしで指定されたページは、表示時と同じくメタデータの mode を優先する
+  if (kona3stripEditableExt($name) === $name) {
+    $meta = kona3db_loadPageMeta($name);
+    $mode = (is_array($meta) && isset($meta['mode'])) ? $meta['mode'] : '';
+    if ($mode === 'Markdown') {
+      $is_md = TRUE;
+    } else if ($mode === 'KonaNotation') {
+      $is_md = FALSE;
+    }
+  }
+
+  return kona3plugins_mailqform_parseText($text, $is_md);
+}
+
+function kona3plugins_mailqform_parseText($text, $is_md)
+{
+  if ($is_md) {
+    return kona3markdown_parser_parse($text);
+  }
+  return konawiki_parser_parse($text);
+}
+
+/** エラーメッセージを表示する */
+function kona3plugins_mailqform_error($key)
+{
+  $msg = htmlspecialchars(lang($key), ENT_QUOTES, 'UTF-8');
+  kona3showMessage(lang('mailqform error'), "<p>{$msg}</p>");
+}
 
 function kona3plugins_mailqform_pid($params)
 {
@@ -77,22 +178,33 @@ function kona3plugins_mailqform_execute($params)
     return '[usage - #mailqform(to_email,subject,opt...)]';
   }
 
+  // 静的サイトではフォームを送信できないので、案内だけを表示する
+  if (function_exists('kona3static_isStaticMode') && kona3static_isStaticMode()) {
+    $msg = htmlspecialchars(lang('mailqform static'), ENT_QUOTES, 'UTF-8');
+    return "<div class='mailqform-static'>{$msg}</div>";
+  }
+
   $parsed = kona3plugins_mailqform_parse_items($params);
   $pid = kona3plugins_mailqform_pid($params);
   $page = kona3getPage();
-  $action = 'index.php?' . urlencode($page) . '&plugin&name=mailqform';
+  $src = htmlspecialchars(kona3plugins_mailqform_getSource(), ENT_QUOTES, 'UTF-8');
+  $action = htmlspecialchars(
+    kona3getPageURL($page, 'plugin', '', 'name=mailqform'),
+    ENT_QUOTES,
+    'UTF-8'
+  );
 
   $form = "<form action='{$action}' method='post'><table>";
 
   foreach ($parsed['items'] as $index => $item) {
     $no = $index + 1;
     $name = htmlspecialchars($item['name'], ENT_QUOTES, 'UTF-8');
-    $default = kona3param("mfi{$no}", '');
+    $default = kona3plugins_mailqform_param("mfi{$no}", '');
     $default_escaped = htmlspecialchars($default, ENT_QUOTES, 'UTF-8');
 
     $form .= "<tr><th>{$name}</th>";
     if ($item['options'] !== null) {
-      $form .= "<td><select name='mfi{$no}' rows='1'>";
+      $form .= "<td><select name='mfi{$no}'>";
       foreach ($item['options'] as $option) {
         $option_escaped = htmlspecialchars($option, ENT_QUOTES, 'UTF-8');
         $selected = ($option === $default) ? ' selected' : '';
@@ -114,6 +226,7 @@ function kona3plugins_mailqform_execute($params)
   $form .= "<tr><th></th><td><input type='submit'></td></tr>";
   $form .= '</table>';
   $form .= "<input type='hidden' name='pid' value='{$pid}'>";
+  $form .= "<input type='hidden' name='src' value='{$src}'>";
   $form .= '</form>';
 
   return $form;
@@ -122,54 +235,60 @@ function kona3plugins_mailqform_execute($params)
 function kona3plugins_mailqform_action()
 {
   $page = kona3getPage();
-  $pid = kona3param('pid', '');
-  $fname = koan3getWikiFileText($page);
-  $text = kona3lock_load($fname);
+  $pid = kona3plugins_mailqform_param('pid', '');
+  $src = kona3plugins_mailqform_param('src', '');
+  if ($src === '') {
+    $src = $page;
+  }
 
-  if ($text === false) {
-    kona3showMessage('エラー', '<p>アンケートの定義を読み込めませんでした。</p>');
+  $tokens = kona3plugins_mailqform_loadTokens($src);
+  if ($tokens === null) {
+    kona3plugins_mailqform_error('mailqform load error');
     return;
   }
 
-  $tokens = konawiki_parser_parse($text);
   $params = kona3plugins_mailqform_find_definition($tokens, $pid);
-
   if ($params === null || count($params) < 2) {
-    kona3showMessage('エラー', '<p>アンケートの定義が見つかりませんでした。</p>');
+    kona3plugins_mailqform_error('mailqform not found');
     return;
   }
 
   $parsed = kona3plugins_mailqform_parse_items($params);
 
-  if ($parsed['spam_q'] !== null &&
-      kona3param('mfii', '') !== $parsed['spam_a']) {
-    kona3showMessage('エラー', '<p>いたずら送信防止用の質問に正しく回答してください。</p>');
+  $to = $parsed['to'];
+  if (strpos($to, '@') === false || preg_match('/[\r\n]/', $to)) {
+    kona3plugins_mailqform_error('mailqform invalid to');
     return;
   }
 
-  $to = $parsed['to'];
-  if (strpos($to, '@') === false || preg_match('/[\r\n]/', $to)) {
-    kona3showMessage('エラー', '<p>送信先メールアドレスが正しくありません。</p>');
+  // ユーザー登録が可能な場合、第三者へのメール送信に悪用されないよう管理者宛てに限る
+  if (!kona3plugins_mailqform_canSendTo($to)) {
+    kona3plugins_mailqform_error('mailqform admin only');
+    return;
+  }
+
+  if ($parsed['spam_q'] !== null &&
+      kona3plugins_mailqform_param('mfii', '') !== $parsed['spam_a']) {
+    kona3plugins_mailqform_error('mailqform spam error');
     return;
   }
 
   $values = array();
   foreach ($parsed['items'] as $index => $item) {
     $no = $index + 1;
-    $values[] = kona3param("mfi{$no}", '');
+    $values[] = kona3plugins_mailqform_param("mfi{$no}", '');
   }
 
   $body = kona3plugins_mailqform_build_body($parsed, $values);
   if (!kona3lib_send_email($to, $parsed['subject'], $body)) {
-    kona3showMessage(
-      'エラー',
-      '<p>メールを送信できません。サーバーのメール設定を確認してください。</p>'
-    );
+    kona3plugins_mailqform_error('mailqform send error');
     return;
   }
 
   $back = htmlspecialchars(kona3getPageURL($page), ENT_QUOTES, 'UTF-8');
-  $html = "<div class='column'>送信しました。ありがとうございます。";
-  $html .= "<br><a href='{$back}'>[戻る]</a></div>";
-  kona3showMessage('送信完了', $html);
+  $msg_sent = htmlspecialchars(lang('mailqform sent'), ENT_QUOTES, 'UTF-8');
+  $msg_back = htmlspecialchars(lang('mailqform back'), ENT_QUOTES, 'UTF-8');
+  $html = "<div class='column'>{$msg_sent}";
+  $html .= "<br><a href='{$back}'>[{$msg_back}]</a></div>";
+  kona3showMessage(lang('mailqform sent title'), $html);
 }
