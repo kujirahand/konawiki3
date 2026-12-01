@@ -224,11 +224,13 @@ try {
             }
         }
     }
+    // 付け替えと全ページ登録は1つのトランザクションで行う
+    // (途中で失敗した場合に付け替えだけが確定するのを防ぐ)
+    $idb->beginTransaction();
     if ($moves) {
         // 一時IDは既存ID・最終IDの最大値より上から行ごとに割り当てる
         // (固定オフセット方式だと大きなIDがある環境で衝突するため)
         $temp_base = max($fresh, intval(max(array_values($moves)))) + 1;
-        $idb->beginTransaction();
         $idb->exec('CREATE TEMP TABLE idmap (old_id INTEGER PRIMARY KEY, tmp_id INTEGER, new_id INTEGER)');
         $st = $idb->prepare('INSERT INTO idmap VALUES (?, ?, ?)');
         $tmp = $temp_base;
@@ -246,11 +248,9 @@ try {
                           (SELECT new_id FROM idmap WHERE tmp_id = page_id)
                         WHERE page_id IN (SELECT tmp_id FROM idmap)");
         }
-        $idb->commit();
         echo "info.sqlite: remapped " . count($moves) . " page ids to legacy ids\n";
     }
     // 全ページを旧IDで登録 (既存はそのまま)
-    $idb->beginTransaction();
     $now = time();
     $st_ins = $idb->prepare(
         'INSERT OR IGNORE INTO pages (page_id, name, ctime, mtime) VALUES (?, ?, ?, ?)'
