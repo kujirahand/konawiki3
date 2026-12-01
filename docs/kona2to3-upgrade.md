@@ -1,0 +1,134 @@
+# KonaWiki2 から KonaWiki3 への移行ガイド
+
+KonaWiki2 で運用していたサイトを KonaWiki3 へ移行する手順をまとめます。ページテキストの変換だけでなく、go.php の短縮URLと、アクセスカウンター(#counter)の実績データを引き継ぐ方法を含みます。
+
+なでしこ公式サイト(nadesi.com)の移行で実際に使った手順です。
+
+## 移行の全体像
+
+| 対象 | 引き継ぎ方法 |
+| --- | --- |
+| ページテキスト | `script/kona2to3.php` で DB からテキストへ書き出す |
+| go.php の短縮URL(ID指定) | `data/alias.json` に ID→ページ名を登録する |
+| ページID | `data/.kona3_page_id.json` (legacy page IDs) で旧IDを固定する |
+| #counter の実績 | `script/kona2to3_counter.php` で subdb.sqlite へ移行する |
+| 設定 | `kona3dir.def.php` と `private/kona3conf.json.php` を用意する |
+
+## 1. ページテキストの変換
+
+KonaWiki2 の本体DB `konawiki.db` の `logs` テーブルから、全ページをテキストファイルに書き出します。
+
+```sh
+php script/kona2to3.php /path/to/konawiki.db /path/to/data-v3
+```
+
+- 階層ページはフォルダ付きで書き出されます(例: `過去のニュース/2026.txt`)
+- 変換先は KonaWiki2 の `data/` と分けることをおすすめします(例: `data-v3/`)。移行中は旧サイトと並行して確認できます
+
+### プラグインの差異の手直し
+
+KonaWiki2 専用プラグインは KonaWiki3 では動きません。変換後のテキストを検索し、該当箇所を手直ししてください。
+
+- `#counter` は KonaWiki3 に同名プラグインがあるため、そのまま残せます(実績データの移行は後述)
+- KonaWiki3 に無いプラグイン(なでしこの移行では `#amazon` `#googleadsense` `#pluginslist`)は、使用箇所を削除しました
+- 個別に移植したプラグインがある場合は、エンジンの `plugins/` へ配置してください
+
+## 2. go.php の短縮URLの引き継ぎ
+
+KonaWiki2 では `go.php?{ページID}` のような ID 指定の短縮URLが使われていました。KonaWiki3 の go アクションは `data/alias.json` を読むため、旧ID→ページ名の対応を登録します。
+
+```json
+{
+  "1": "FrontPage",
+  "6": "ダウンロード"
+}
+```
+
+書式と仕様の詳細は [go.phpのエイリアス機能](go_alias.md) を参照してください。
+
+- 未登録の数値IDは、トップページではなく数値の名前のページへそのまま通ります(KonaWiki2 と挙動が異なります)。実在するIDは全件登録してください
+- ページが増えたら alias.json も合わせて更新してください
+
+## 3. ページIDの引き継ぎ (legacy page IDs)
+
+KonaWiki3 のページID(page_id)は、`private/info.sqlite` の `pages` テーブルへ初回アクセス順に採番されます。そのため、何もしないと KonaWiki2 の ID とは一致しません。IDに依存するデータ(#counter の実績など)を引き継ぐには、IDを固定する必要があります。
+
+データフォルダに `.kona3_page_id.json` を置くと、その対応が優先されます。
+
+```json
+{
+  "FrontPage": 1,
+  "ダウンロード": 6
+}
+```
+
+- 形式は「ページ名 → 旧ID」の JSON オブジェクトです
+- ページが初めて作られるとき、このIDで `pages` テーブルに登録されます
+- このファイルがあると、管理者にはページID移行の案内(versionup)が表示されます。alias.json を作成済みであれば、案内は消して問題ありません
+
+## 4. #counter の実績データの引き継ぎ
+
+### KonaWiki2 側の保存形式
+
+- サブDB `konawiki_sub.db` の2テーブルが実績データです
+  - `mcounter_total`: ページ別の累計アクセス数
+  - `mcounter_day`: 日別のアクセス数(履歴表示はこれを月別に集計します)
+
+### KonaWiki3 側の保存形式
+
+- `private/subdb.sqlite` の2テーブルです(スキーマは `kona3engine/template/subdb.sql`)
+  - `counter`: ページ別の累計(page_id がキー)
+  - `counter_month`: 年月別のアクセス数(カウンター履歴画面が読みます)
+
+### 移行スクリプト
+
+`script/kona2to3_counter.php` が、上記の対応付けと投入をまとめて行います。
+
+```sh
+php script/kona2to3_counter.php /path/to/konawiki2/data /path/to/kona3dir.def.php
+```
+
+- 第1引数: KonaWiki2 の `konawiki.db` と `konawiki_sub.db` があるフォルダ
+- 第2引数: 移行先サイトの `kona3dir.def.php`(省略時はこのリポジトリ直下のもの)
+- 処理内容
+  - `mcounter_day` を JST の年月で集計して `counter_month` へ投入(削除済みページは対象外)
+  - データフォルダへ `counter-data.json`(移行データの控え)と `.kona3_page_id.json` を書き出す
+  - `info.sqlite` の pages を旧IDにそろえ、全ページを旧IDで先行登録する
+  - 既存のカウントの方が大きい場合は減らさないため、再実行しても安全です
+
+### 注意点
+
+- **セットアップ前にページへアクセスすると、アクセス順に連番が振られます**。移行スクリプトは既存の page_id の付け替えも行いますが、切り替え直前に実行するのが確実です
+- 全ページを先行登録するのは、新規ページが未アクセスページの旧IDを横取りしてカウンターが混ざるのを防ぐためです
+- `.kona3_page_id.json` はドットファイル、`subdb.sqlite` はバイナリファイルで、手作業コピーやFTP転送で漏れやすいファイルです。移行データは `counter-data.json`(テキスト)でも残るので、漏れた場合は控えから復元できます
+- 本番切り替え時に最新の KonaWiki2 DB を取り直したら、テキスト変換・alias.json 生成・カウンター移行を再実行してください(累計は切り替え直前まで増え続けます)
+
+## 5. 設定ファイル
+
+### kona3dir.def.php
+
+`index.php` と同じフォルダに置きます。データフォルダを KonaWiki2 と分ける例です。
+
+```php
+<?php
+define('KONA3_DIR_ENGINE',  __DIR__ . '/kona3engine');
+define('KONA3_DIR_SKIN',    __DIR__ . '/skin');
+define('KONA3_DIR_DATA',    __DIR__ . '/data-v3');
+define('KONA3_DIR_PRIVATE', __DIR__ . '/private-v3');
+define('KONA3_DIR_CACHE',   __DIR__ . '/cache-v3');
+```
+
+- エンジンを別フォルダに置く場合は、その場所を指定してください
+- **skin フォルダは kona3engine の中ではなく、エンジンの隣(リポジトリ直下)にあります**。`KONA3_DIR_SKIN` の指し先を間違えると、指定したスキンのCSSが当たらず標準CSSにフォールバックします
+- 設定を変えた後は `cache` フォルダの中身を消してから表示を確認してください(古いテンプレートキャッシュが残っていると切り替わりません)
+
+### private/kona3conf.json.php
+
+サイトのタイトルやスキンなどを指定します。移行先の private フォルダに置いてください(移行スクリプトの対象フォルダと同じ場所です)。
+
+## 6. 移行後の確認
+
+- 主要ページが表示され、タイトルとスキンが設定どおりになっていること
+- `go.php?{旧ID}` が全件、正しいページへリダイレクトすること
+- #counter を置いたページで、移行した累計値が表示され、アクセスで加算されること
+- カウンター履歴(ログイン後、#counter のリンク先)で月別の値が見えること

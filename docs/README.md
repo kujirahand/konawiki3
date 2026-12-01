@@ -24,3 +24,7 @@
 ## 静的サイト出力
 
 - [静的Wiki出力 仕様](static_wiki.md)
+
+## 移行
+
+- [KonaWiki2 から KonaWiki3 への移行ガイド](kona2to3-upgrade.md)
