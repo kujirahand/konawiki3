@@ -120,6 +120,23 @@ php script/kona2to3_private.php /path/to/konawiki2/data /path/to/kona3dir.def.ph
 - ページ名に `..` や絶対パスを含む行はスキップし、最後に処理件数とスキップ件数を表示します
 - 公開サイトに切り替える前に、非公開ページが未ログインで開けないことを確認してください
 
+## meta_table の引き継ぎ
+
+KonaWiki2 の `#meta_table` (物件情報のような「決まった項目の表」) は、定義と値を分けて引き継ぎます。機能の詳細は [meta_table](meta_table.md) を参照してください。
+
+- **定義**: ページ本文の `{{#meta_table {JSON}}}` を、KonaWiki3 では `{{{#meta_table ... }}}` ブロックに書き直します。ページを一度表示すると、定義が `private/meta_table.json` に保存されます
+- **値**: KonaWiki2 の `konawiki_sub.db` の `sublogs` (`plug_name='meta_table'`) を、ページメタの `meta_table` キーへ移行します
+
+```sh
+php script/kona2to3_meta_table.php /path/to/konawiki2/data /path/to/kona3dir.def.php
+```
+
+- 第1引数: KonaWiki2 の `konawiki.db` と `konawiki_sub.db` があるフォルダ
+- 第2引数: 移行先サイトの `kona3dir.def.php` (省略時はカレントディレクトリ、なければスクリプトの隣のもの)
+- **実行順**: ページテキストの変換と `kona2to3_counter.php` の**後**に実行してください (`kona2to3_private.php` と同じ理由です)
+- 既存のメタ (タグ・`private` など) は保持されます。再実行しても安全です
+- 既存のメタが読めない/壊れている場合、`.meta` 配下にシンボリックリンクがある場合、対応するページが無い行は、スキップして報告します。最後に処理件数とスキップ件数を表示します
+
 ## 5. 設定ファイル
 
 ### kona3dir.def.php
