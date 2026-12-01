@@ -521,21 +521,66 @@ function kona3db_isPagePrivate($page)
  */
 function kona3db_setPagePrivate($page, $flag)
 {
-    $meta = kona3db_loadPageMeta($page);
-    if (!is_array($meta)) {
-        // メタファイルが存在するのに読めない場合は、壊れたメタを
-        // 上書きして公開に戻してしまわないよう、変更を拒否する
-        if (file_exists(kona3db_getPageMetaFile($page))) {
-            return FALSE;
+    // 壊れたメタは kona3db_updatePageMeta が拒否する (上書きして公開に戻してしまわない)
+    return kona3db_updatePageMeta($page, function ($meta) use ($flag) {
+        if ($flag) {
+            $meta['private'] = TRUE;
+        } else {
+            unset($meta['private']);
         }
+        return $meta;
+    });
+}
+
+/**
+ * ページのメタ情報をロック付きで 読み込み→更新→保存 する (原子的 read-modify-write)
+ * kona3db_savePageMeta が対象ファイル自体を flock するため、直列化は別ファイル (.lock) で行う。
+ * @param string $page ページ名
+ * @param callable $fn 現在のメタ配列を受け取り、新しいメタ配列か FALSE (中止) を返す
+ * @return bool 保存に成功したら TRUE。壊れたメタ/中止/失敗は FALSE (メタは変更しない)
+ */
+function kona3db_updatePageMeta($page, $fn)
+{
+    $metaFile = kona3db_getPageMetaFile($page);
+    if ($metaFile === FALSE) {
+        return FALSE;
+    }
+    $dir = dirname($metaFile);
+    if (!file_exists($dir)) {
+        global $kona3conf;
+        $dir_mode = @octdec($kona3conf['chmod_mkdir']);
+        if ($dir_mode == 0) {
+            $dir_mode = 0755;
+        }
+        @mkdir($dir, $dir_mode, TRUE);
+    }
+    $lock = @fopen($metaFile . '.lock', 'c');
+    if ($lock === FALSE) {
+        return FALSE;
+    }
+    if (!flock($lock, LOCK_EX)) {
+        fclose($lock);
+        return FALSE;
+    }
+    $result = FALSE;
+    try {
         $meta = [];
+        $ok = TRUE;
+        if (file_exists($metaFile)) {
+            $meta = kona3db_loadPageMeta($page);
+            $ok = is_array($meta);
+        }
+        if ($ok) {
+            $new = $fn($meta);
+            if (is_array($new)) {
+                $result = kona3db_savePageMeta($page, $new);
+            }
+        }
+    } finally {
+        flock($lock, LOCK_UN);
+        fclose($lock);
     }
-    if ($flag) {
-        $meta['private'] = TRUE;
-    } else {
-        unset($meta['private']);
-    }
-    return kona3db_savePageMeta($page, $meta);
+    return $result;
 }
 
 function kona3db_getPageMetaFile($page)
