@@ -9,6 +9,7 @@ function kona3_action_text() {
   
     // check login
     kona3show_check_private($page);
+    kona3show_check_page_private($page);
   
     // detect file type
     $wiki_live = kona3show_detect_file($page, $fname, $ext);

@@ -104,6 +104,22 @@ php script/kona2to3_counter.php /path/to/konawiki2/data /path/to/kona3dir.def.ph
 - `.kona3_page_id.json` はドットファイル、`subdb.sqlite` はバイナリファイルで、手作業コピーやFTP転送で漏れやすいファイルです。移行データは `counter-data.json`(テキスト)にも残るので、移行内容の確認や手作業での復旧に使えます。通常の復旧は、KonaWiki2 のDBから移行スクリプトを再実行するのが確実です
 - 本番切り替え時に最新の KonaWiki2 DB を取り直したら、テキスト変換・alias.json 生成・カウンター移行を再実行してください(累計は切り替え直前まで増え続けます)
 
+## ページの非公開の引き継ぎ
+
+KonaWiki2 のページ単位の非公開フラグ(`logs.private`)は、KonaWiki3 ではメタ情報(`data/.meta/<ページ>.json`)の `private` フラグとして引き継ぎます。機能の詳細は [ページ単位の非公開](page_private.md) を参照してください。
+
+```sh
+php script/kona2to3_private.php /path/to/konawiki2/data /path/to/kona3dir.def.php
+```
+
+- 第1引数: KonaWiki2 の `konawiki.db` があるフォルダ
+- 第2引数: 移行先サイトの `kona3dir.def.php`(省略時はカレントディレクトリ、なければスクリプトの隣のもの)
+- **実行順**: 「1. ページテキストの変換」と、`kona2to3_counter.php` による `info.sqlite` へのページ登録の**後**に実行してください。`page_id` は `info.sqlite` の `pages` にある同名ページのIDを使い、無ければ KonaWiki2 の ID を使うためです
+- 既存のメタ(タグなど)は保持され、`private` だけが追加されます(既存の `page_id` / `page` も書き換えません)。再実行しても安全です
+- 既存のメタが読めない/壊れている場合や、`.meta` 配下の経路にシンボリックリンクがある場合は、上書きせずスキップして報告します
+- ページ名に `..` や絶対パスを含む行はスキップし、最後に処理件数とスキップ件数を表示します
+- 公開サイトに切り替える前に、非公開ページが未ログインで開けないことを確認してください
+
 ## 5. 設定ファイル
 
 ### kona3dir.def.php

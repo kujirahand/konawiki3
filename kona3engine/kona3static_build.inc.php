@@ -397,12 +397,36 @@ function kona3static_scanData()
     }
     // data/alias-show.json で定義されたエイリアスもリダイレクトページにする (7章)
     $aliasFile = KONA3_DIR_DATA . '/' . KONA3_ALIAS_SHOW_JSON_NAME;
+    $aliasTargets = [];
     if (is_file($aliasFile) && !is_link($aliasFile)) {
         foreach (kona3go_loadAliasList($aliasFile) as $alias => $_target) {
             if ($alias === KONA3_ALIAS_RE_RULE_KEY || isset($pages[$alias])) {
                 continue;
             }
             $pages[$alias] = 'alias';
+            $aliasTargets[$alias] = $_target;
+        }
+    }
+    // 非公開ページは静的出力から除外する (収集完了後の後段フィルタ)
+    require_once __DIR__ . '/kona3db.inc.php';
+    foreach (array_keys($pages) as $name) {
+        $name = (string)$name;
+        $check = $name;
+        if ($pages[$name] === 'alias' && isset($aliasTargets[$name]) && is_string($aliasTargets[$name])) {
+            $check = $aliasTargets[$name];
+        }
+        if (kona3db_isPagePrivate($name) || ($check !== $name && kona3db_isPagePrivate($check))) {
+            unset($pages[$name], $sources[$name]);
+        }
+    }
+    foreach (array_keys($files) as $relPath) {
+        $pos = strrpos((string)$relPath, '/');
+        if ($pos === false) {
+            continue;
+        }
+        $owner = implode('/', array_map('kona3static_decodeFileSegment', explode('/', substr($relPath, 0, $pos))));
+        if (kona3db_isPagePrivate($owner)) {
+            unset($files[$relPath]);
         }
     }
     ksort($pages, SORT_STRING);

@@ -488,6 +488,56 @@ function kona3db_loadPageMeta($page)
  * @param string $page ページ名
  * @return string メタ情報ファイルのパス
  */
+/**
+ * ページが非公開かどうかを返す
+ * メタ情報の 'private' フラグで判定する (fail-closed)。
+ * メタファイルが無ければ公開 (FALSE)、あるのに読めない/壊れている場合は非公開 (TRUE) 扱い。
+ * @param string $page ページ名
+ * @return bool 非公開なら TRUE
+ */
+function kona3db_isPagePrivate($page)
+{
+    $metaFile = kona3db_getPageMetaFile($page);
+    if ($metaFile === FALSE || !file_exists($metaFile)) {
+        return FALSE;
+    }
+    try {
+        $meta = kona3db_loadPageMeta($page);
+    } catch (Throwable $e) {
+        return TRUE;
+    }
+    if (!is_array($meta)) {
+        return TRUE;
+    }
+    return !empty($meta['private']);
+}
+
+/**
+ * ページの非公開フラグを設定する
+ * 既存のメタ情報 (タグなど) は保持し、'private' キーだけを追加/削除する。
+ * @param string $page ページ名
+ * @param bool $flag TRUE で非公開にする、FALSE で公開に戻す
+ * @return bool 保存に成功したら TRUE
+ */
+function kona3db_setPagePrivate($page, $flag)
+{
+    $meta = kona3db_loadPageMeta($page);
+    if (!is_array($meta)) {
+        // メタファイルが存在するのに読めない場合は、壊れたメタを
+        // 上書きして公開に戻してしまわないよう、変更を拒否する
+        if (file_exists(kona3db_getPageMetaFile($page))) {
+            return FALSE;
+        }
+        $meta = [];
+    }
+    if ($flag) {
+        $meta['private'] = TRUE;
+    } else {
+        unset($meta['private']);
+    }
+    return kona3db_savePageMeta($page, $meta);
+}
+
 function kona3db_getPageMetaFile($page)
 {
     global $kona3conf;

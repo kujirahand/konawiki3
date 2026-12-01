@@ -1248,6 +1248,10 @@ function kona3getCtrlMenuArray($type)
         if (kona3getConf('allow_upload')) {
             $list[] = array(lang('Attach'), $attach_uri);
         }
+        // ページの非公開/公開の切替 (確認画面で POST する)
+        $private_label = kona3db_isPagePrivate($page) ? lang('Make Public') : lang('Make Private');
+        $private_uri = kona3getPageURL($page, 'private');
+        $list[] = array($private_label, $private_uri);
         if (kona3getConf('use_pdf_out')) {
             $list[] = array(lang('PDF'), $pdf_uri);
         }

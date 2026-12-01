@@ -9,7 +9,15 @@ function kona3_action_data() {
   // check login
   if (kona3show_check_private($fname)) {
     return;
-  } 
+  }
+  // 非公開ページの添付ファイルは、未ログインには存在を漏らさず 404 にする
+  $owner_pos = strrpos($fname, '/');
+  if ($owner_pos !== FALSE && !kona3isLogin() &&
+      kona3db_isPagePrivate(substr($fname, 0, $owner_pos))) {
+    header('HTTP/1.0 404 Not Found');
+    echo $fileNotFound;
+    exit;
+  }
   // check filename (日本語などマルチバイト文字のファイル名も許可する #395。
   // data フォルダの外へ出ないことは、この後の realpath チェックで保証する #324)
   if (!kona3_action_data_isValidName($fname)) {

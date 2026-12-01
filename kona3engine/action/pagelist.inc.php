@@ -37,6 +37,12 @@ function kona3_action_pagelist()
     }
 
     $pages = kona3getAllPages();
+    // 非公開ページは未ログインの一覧から除外する
+    if (!kona3isLogin()) {
+        $pages = array_values(array_filter($pages, function ($p) {
+            return !kona3db_isPagePrivate($p);
+        }));
+    }
     $tree_html = kona3renderPageTree(kona3buildPageTree($pages));
     $kona3conf["robots"] = "noindex";
     kona3template('pagelist.html', array(

@@ -69,6 +69,10 @@ function kona3plugins_recent_execute($args)
         if ($page == "") {
             continue;
         }
+        // 非公開ページは未ログインの一覧から除外する
+        if (!kona3isLogin() && kona3db_isPagePrivate($page)) {
+            continue;
+        }
         $url = kona3getPageURL($page);
         $page_h = kona3text2html($page);
         $mtime_h = kona3date($mtime);
