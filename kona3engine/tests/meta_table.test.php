@@ -89,6 +89,28 @@ test_assert(__LINE__, strpos($html, '2000') !== FALSE, 'private value shown when
 $blocks = explode("<div class='meta_table_list_item'>", $html);
 test_assert(__LINE__, strpos($blocks[1], '>A</a>') !== FALSE && strpos($blocks[1], 'meta_table_badge_public') !== FALSE && strpos($blocks[1], 'meta_table_badge_private') === FALSE, 'public badge on public page block');
 test_assert(__LINE__, strpos($blocks[2], '>B</a>') !== FALSE && strpos($blocks[2], 'meta_table_badge_private') !== FALSE, 'private badge on private page block');
+
+// 並び順: 公開を先、同じ公開状態では新しい (ページIDが大きい) ものを先、非公開は後ろ
+kona3db_getPageId('mtgrp/A', TRUE);
+kona3db_getPageId('mtgrp/B', TRUE);
+file_put_contents("$dir/D.txt", 'd');
+file_put_contents("$dir/E.txt", 'e');
+kona3db_getPageId('mtgrp/D', TRUE); // A より後に登録 (公開)
+kona3db_getPageId('mtgrp/E', TRUE); // 最後に登録 (非公開)
+kona3db_setPagePrivate('mtgrp/E', TRUE);
+test_eq(__LINE__, kona3plugins_meta_table_orderPages(['mtgrp/A', 'mtgrp/D']), ['mtgrp/D', 'mtgrp/A'], 'orderPages newer public first');
+test_eq(__LINE__, kona3plugins_meta_table_orderPages(['mtgrp/D', 'mtgrp/A']), ['mtgrp/D', 'mtgrp/A'], 'orderPages is independent of input order');
+test_eq(__LINE__, kona3plugins_meta_table_orderPages(['mtgrp/E', 'mtgrp/A']), ['mtgrp/A', 'mtgrp/E'], 'orderPages private after public even if newer');
+test_eq(__LINE__, kona3plugins_meta_table_orderPages(['mtgrp/E', 'mtgrp/B', 'mtgrp/D', 'mtgrp/A']), ['mtgrp/D', 'mtgrp/A', 'mtgrp/E', 'mtgrp/B'], 'orderPages public (newer first) then private (newer first)');
+// 未登録ページ (ページID 0) 同士はページ名の昇順で決定的に並ぶ
+test_eq(__LINE__, kona3plugins_meta_table_orderPages(['mtgrpX/B', 'mtgrpX/A']), ['mtgrpX/A', 'mtgrpX/B'], 'orderPages unregistered pages by name');
+kona3plugins_meta_table_saveValues('mtgrp/D', ['価格' => '3000']);
+$html = kona3plugins_meta_table_list_execute(['mtgrp']);
+$pos_d = strpos($html, '>D</a>');
+$pos_a = strpos($html, '>A</a>');
+$pos_b = strpos($html, '>B</a>');
+test_assert(__LINE__, $pos_d !== FALSE && $pos_a !== FALSE && $pos_b !== FALSE, 'list has D, A, B');
+test_assert(__LINE__, $pos_d < $pos_a && $pos_a < $pos_b, 'list order: newer public, older public, then private');
 unset($_SESSION[KONA3_SESSKEY_LOGIN]);
 
 // 定義のパース

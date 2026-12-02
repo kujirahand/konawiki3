@@ -252,6 +252,33 @@ function kona3plugins_meta_table_collect($group, $logged_in)
   return $res;
 }
 
+/**
+ * ページ名の配列を表示順に並び替える。
+ * 公開を先 → ページIDの降順 (新しいものが先) → ページ名の昇順
+ */
+function kona3plugins_meta_table_orderPages($pages)
+{
+  $keys = [];
+  foreach ($pages as $p) {
+    $p = (string)$p;
+    $id = (int)kona3db_getPageId($p, FALSE);
+    $keys[$p] = [kona3db_isPagePrivate($p) ? 1 : 0, $id];
+  }
+  $list = array_keys($keys);
+  usort($list, function ($a, $b) use ($keys) {
+    $a = (string)$a;
+    $b = (string)$b;
+    if ($keys[$a][0] !== $keys[$b][0]) {
+      return $keys[$a][0] - $keys[$b][0];
+    }
+    if ($keys[$a][1] !== $keys[$b][1]) {
+      return $keys[$a][1] < $keys[$b][1] ? 1 : -1;
+    }
+    return strcmp($a, $b);
+  });
+  return $list;
+}
+
 function kona3plugins_meta_table_list_execute($args)
 {
   $group = isset($args[0]) ? trim((string)$args[0]) : '';
@@ -264,8 +291,9 @@ function kona3plugins_meta_table_list_execute($args)
     return '';
   }
   $html = "<div class='meta_table_list'>\n";
-  foreach ($rows as $page => $values) {
+  foreach (kona3plugins_meta_table_orderPages(array_keys($rows)) as $page) {
     $page = (string)$page;
+    $values = $rows[$page];
     $url = kona3plugins_meta_table_h(kona3getPageURL($page));
     $label = kona3plugins_meta_table_h(substr($page, strlen($group) + 1));
     $badge = '';
