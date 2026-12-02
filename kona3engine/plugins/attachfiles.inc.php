@@ -68,5 +68,7 @@ function kona3plugins_attachfiles_url($page, $name)
     foreach (explode('/', $rel) as $seg) {
         $segs[] = urlencode($seg);
     }
-    return "index.php?" . implode('/', $segs) . "&data";
+    global $kona3conf;
+    $script = !empty($kona3conf['scriptname']) ? $kona3conf['scriptname'] : 'index.php';
+    return $script . "?" . implode('/', $segs) . "&data";
 }

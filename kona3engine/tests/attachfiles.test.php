@@ -56,6 +56,24 @@ $empty_dir = kona3getWikiFile($empty_page, FALSE);
 file_put_contents($empty_dir . '/.hidden', 'x');
 test_eq(__LINE__, kona3plugins_attachfiles_execute([]), '', "ドットファイルのみなら空文字列");
 
+// スクリプト名 (index.php 以外で設置した場合) がURLに反映される
+$has_scriptname = array_key_exists('scriptname', $kona3conf);
+$original_scriptname = $has_scriptname ? $kona3conf['scriptname'] : null;
+$kona3conf['scriptname'] = 'index2.php';
+$url = kona3plugins_attachfiles_url($test_page, 'photo.jpg');
+test_assert(__LINE__, strpos($url, 'index2.php?') === 0, "scriptname が index2.php ならURLが index2.php? で始まる");
+unset($kona3conf['scriptname']);
+$url = kona3plugins_attachfiles_url($test_page, 'photo.jpg');
+test_assert(__LINE__, strpos($url, 'index.php?') === 0, "scriptname 未設定ならURLは index.php? で始まる");
+$kona3conf['scriptname'] = '';
+$url = kona3plugins_attachfiles_url($test_page, 'photo.jpg');
+test_assert(__LINE__, strpos($url, 'index.php?') === 0, "scriptname が空ならURLは index.php? で始まる");
+if ($has_scriptname) {
+    $kona3conf['scriptname'] = $original_scriptname;
+} else {
+    unset($kona3conf['scriptname']);
+}
+
 // 後片付け
 foreach ([$dir, $empty_dir] as $d) {
     foreach (scandir($d) as $f) {

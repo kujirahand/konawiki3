@@ -55,7 +55,9 @@ function kona3plugins_mermaid_get_paths($page, $filename)
 function kona3plugins_mermaid_get_data_url($full_path)
 {
     $url = str_replace(KONA3_DIR_DATA, '', $full_path);
-    return "index.php?" . urlencode($url) . "&data";
+    global $kona3conf;
+    $script = !empty($kona3conf['scriptname']) ? $kona3conf['scriptname'] : 'index.php';
+    return $script . "?" . urlencode($url) . "&data";
 }
 
 // 検査用に属性値などを正規化する (#325)
