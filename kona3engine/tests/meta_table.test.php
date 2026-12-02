@@ -59,10 +59,37 @@ test_eq(__LINE__, array_keys(kona3plugins_meta_table_collect('mtgrp', FALSE)), [
 test_eq(__LINE__, array_keys(kona3plugins_meta_table_collect('mtgrp', TRUE)), ['mtgrp/A', 'mtgrp/B'], 'collect logged in');
 test_eq(__LINE__, kona3plugins_meta_table_filterPrivate(['mtgrp/A', 'mtgrp/B'], FALSE), ['mtgrp/A'], 'filterPrivate');
 test_eq(__LINE__, kona3plugins_meta_table_groupPages('../x'), [], 'groupPages rejects ..');
+unset($_SESSION[KONA3_SESSKEY_LOGIN]);
 $html = kona3plugins_meta_table_list_execute(['mtgrp']);
 test_assert(__LINE__, strpos($html, '>A</a>') !== FALSE, 'list has link label');
 test_assert(__LINE__, strpos($html, '&lt;b&gt;1000') !== FALSE, 'list escapes value');
 test_eq(__LINE__, kona3plugins_meta_table_list_execute(['nogroup']), '', 'list empty');
+
+// 物件ごとのブロック形式 (見出しリンク + 縦型テーブル)
+test_assert(__LINE__, strpos($html, "<div class='meta_table_list'>") === 0, 'list wrapper');
+test_assert(__LINE__, strpos($html, "<div class='meta_table_list_item'>") !== FALSE, 'list item block');
+test_assert(__LINE__, preg_match("#<div class='meta_table_list_title'><a href='[^']*'>A</a></div>#", $html) === 1, 'list title link');
+test_assert(__LINE__, strpos($html, "<table class='meta_table_list'>") === FALSE, 'list is not horizontal table');
+$kona3conf['page'] = 'mtgrp/A';
+$show_table = kona3plugins_meta_table_show_execute([]);
+test_eq(__LINE__, kona3plugins_meta_table_renderValues('mtgrp/A', kona3plugins_meta_table_loadValues('mtgrp/A')), $show_table, 'renderValues equals show');
+test_assert(__LINE__, strpos($html, $show_table) !== FALSE, 'list contains same vertical table as show');
+// 未ログイン時はバッジなし・非公開は除外
+test_assert(__LINE__, strpos($html, 'meta_table_badge') === FALSE, 'no badge when logged out');
+test_assert(__LINE__, strpos($html, '2000') === FALSE, 'private hidden when logged out');
+
+// ログイン中は公開/非公開のバッジが付き、非公開も含まれる
+kona3login('tester', 'tester@example.com', 'admin', 1);
+$html = kona3plugins_meta_table_list_execute(['mtgrp']);
+test_assert(__LINE__, strpos($html, "<span class='meta_table_badge meta_table_badge_public'>公開</span>") !== FALSE, 'public badge');
+test_assert(__LINE__, strpos($html, "<span class='meta_table_badge meta_table_badge_private'>🔒 非公開</span>") !== FALSE, 'private badge');
+test_assert(__LINE__, strpos($html, '>B</a>') !== FALSE, 'private included when logged in');
+test_assert(__LINE__, strpos($html, '2000') !== FALSE, 'private value shown when logged in');
+// バッジが正しい物件に付いていること (ブロック単位で確認)
+$blocks = explode("<div class='meta_table_list_item'>", $html);
+test_assert(__LINE__, strpos($blocks[1], '>A</a>') !== FALSE && strpos($blocks[1], 'meta_table_badge_public') !== FALSE && strpos($blocks[1], 'meta_table_badge_private') === FALSE, 'public badge on public page block');
+test_assert(__LINE__, strpos($blocks[2], '>B</a>') !== FALSE && strpos($blocks[2], 'meta_table_badge_private') !== FALSE, 'private badge on private page block');
+unset($_SESSION[KONA3_SESSKEY_LOGIN]);
 
 // 定義のパース
 $p = kona3plugins_meta_table_parseDef(['{"name":"物件","fields":["a","b"],"select":{"a":["x","y"],"zz":["q"]}}']);

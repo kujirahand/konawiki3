@@ -4,7 +4,8 @@
  *   JSON: {"name": "物件", "fields": ["タイプ","価格"], "select": {"タイプ": ["売土地","中古マンション"]}}
  *   - ログイン時は、グループ配下にページを新規作成する入力フォームになる
  * - [表示] #meta_table_show ... 現在のページの値を表で表示
- * - [一覧] #meta_table_list(グループ名) ... グループ配下の全ページの値を一覧表で表示
+ * - [一覧] #meta_table_list(グループ名) ... グループ配下の全ページの値を物件ごとのブロックで表示
+ *   (ログイン中は公開/非公開のバッジ付き)
  * - 値は ページメタ (data/.meta/<ページ>.json) の 'meta_table' キー、
  *   定義は private/meta_table.json に保存する
  * - #meta_table_show / #meta_table_list は同名の薄いプラグインファイルから、この実装を呼ぶ
@@ -153,6 +154,20 @@ function kona3plugins_meta_table_valueStr($v)
   return '';
 }
 
+/** 項目名/値の縦型テーブル (show と list で共通) */
+function kona3plugins_meta_table_renderValues($page, $values)
+{
+  $fields = kona3plugins_meta_table_fieldsFor($page, $values);
+  $html = "<table class='meta_table_show'>\n";
+  foreach ($fields as $f) {
+    $v = isset($values[$f]) ? kona3plugins_meta_table_valueStr($values[$f]) : '';
+    $html .= '<tr><th>' . kona3plugins_meta_table_h($f) . '</th><td>' .
+      kona3plugins_meta_table_h($v) . "</td></tr>\n";
+  }
+  $html .= "</table>\n";
+  return $html;
+}
+
 // ---------------------------------------------------------------
 // #meta_table_show
 // ---------------------------------------------------------------
@@ -163,15 +178,7 @@ function kona3plugins_meta_table_show_execute($args)
   if (count($values) === 0) {
     return '';
   }
-  $fields = kona3plugins_meta_table_fieldsFor($page, $values);
-  $html = "<table class='meta_table_show'>\n";
-  foreach ($fields as $f) {
-    $v = isset($values[$f]) ? kona3plugins_meta_table_valueStr($values[$f]) : '';
-    $html .= '<tr><th>' . kona3plugins_meta_table_h($f) . '</th><td>' .
-      kona3plugins_meta_table_h($v) . "</td></tr>\n";
-  }
-  $html .= "</table>\n";
-  return $html;
+  return kona3plugins_meta_table_renderValues($page, $values);
 }
 
 // ---------------------------------------------------------------
@@ -251,40 +258,30 @@ function kona3plugins_meta_table_list_execute($args)
   if ($group === '') {
     return '[usage - #meta_table_list(group)]';
   }
-  $rows = kona3plugins_meta_table_collect($group, kona3isLogin());
+  $logged_in = kona3isLogin();
+  $rows = kona3plugins_meta_table_collect($group, $logged_in);
   if (count($rows) === 0) {
     return '';
   }
-  $defs = kona3plugins_meta_table_loadDefs();
-  if (isset($defs[$group]['fields']) && is_array($defs[$group]['fields'])) {
-    $fields = array_values($defs[$group]['fields']);
-  } else {
-    $fields = [];
-    foreach ($rows as $values) {
-      foreach (array_keys($values) as $k) {
-        if (!in_array((string)$k, $fields, TRUE)) {
-          $fields[] = (string)$k;
-        }
-      }
-    }
-  }
-  $html = "<table class='meta_table_list'>\n<tr><th></th>";
-  foreach ($fields as $f) {
-    $html .= '<th>' . kona3plugins_meta_table_h($f) . '</th>';
-  }
-  $html .= "</tr>\n";
+  $html = "<div class='meta_table_list'>\n";
   foreach ($rows as $page => $values) {
     $page = (string)$page;
     $url = kona3plugins_meta_table_h(kona3getPageURL($page));
     $label = kona3plugins_meta_table_h(substr($page, strlen($group) + 1));
-    $html .= "<tr><td><a href='{$url}'>{$label}</a></td>";
-    foreach ($fields as $f) {
-      $v = isset($values[$f]) ? kona3plugins_meta_table_valueStr($values[$f]) : '';
-      $html .= '<td>' . kona3plugins_meta_table_h($v) . '</td>';
+    $badge = '';
+    if ($logged_in) {
+      if (kona3db_isPagePrivate($page)) {
+        $badge = " <span class='meta_table_badge meta_table_badge_private'>🔒 非公開</span>";
+      } else {
+        $badge = " <span class='meta_table_badge meta_table_badge_public'>公開</span>";
+      }
     }
-    $html .= "</tr>\n";
+    $html .= "<div class='meta_table_list_item'>\n";
+    $html .= "<div class='meta_table_list_title'><a href='{$url}'>{$label}</a>{$badge}</div>\n";
+    $html .= kona3plugins_meta_table_renderValues($page, $values);
+    $html .= "</div>\n";
   }
-  $html .= "</table>\n";
+  $html .= "</div>\n";
   return $html;
 }
 
