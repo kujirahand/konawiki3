@@ -109,6 +109,19 @@ $kona3conf['url.index'] = $old_url_index;
 @unlink($lazy_mmd);
 @unlink($lazy_svg);
 
+// スクリプト名 (index.php 以外で設置した場合) が &data URL に反映される
+$has_scriptname = array_key_exists('scriptname', $kona3conf);
+$old_scriptname = $has_scriptname ? $kona3conf['scriptname'] : null;
+$kona3conf['scriptname'] = 'index2.php';
+$data_url = kona3plugins_mermaid_get_data_url(KONA3_DIR_DATA . '/a/b.svg');
+test_assert(__LINE__, strpos($data_url, 'index2.php?') === 0, 'scriptname が index2.php ならURLが index2.php? で始まる');
+unset($kona3conf['scriptname']);
+$data_url = kona3plugins_mermaid_get_data_url(KONA3_DIR_DATA . '/a/b.svg');
+test_assert(__LINE__, strpos($data_url, 'index.php?') === 0, 'scriptname 未設定ならURLは index.php? で始まる');
+if ($has_scriptname) {
+    $kona3conf['scriptname'] = $old_scriptname;
+}
+
 @unlink($full_mmd);
 @unlink($full_svg);
 @rmdir($test_dir);

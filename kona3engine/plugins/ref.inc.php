@@ -148,7 +148,8 @@ function kona3plugins_ref_file_url($page, $url) {
         $fullpath = KONA3_DIR_DATA . "/" . $url2;
         if (file_exists($fullpath)) {
             if (!kona3static_isStaticMode()) {
-                $url = "index.php?" . urlencode($url2) . "&data";
+                $script = !empty($kona3conf['scriptname']) ? $kona3conf['scriptname'] : 'index.php';
+                $url = $script . "?" . urlencode($url2) . "&data";
                 return $url;
             }
             if (kona3static_isCopyable($url2)) {
@@ -161,7 +162,8 @@ function kona3plugins_ref_file_url($page, $url) {
     $f = kona3path_join(KONA3_DIR_DATA, $url);
     if (file_exists($f)) {
         if (!kona3static_isStaticMode()) {
-            $file_url = "index.php?".urlencode($url)."&data";
+            $script = !empty($kona3conf['scriptname']) ? $kona3conf['scriptname'] : 'index.php';
+            $file_url = $script . "?" . urlencode($url) . "&data";
             return $file_url;
         }
         if (kona3static_isCopyable($url)) {
