@@ -23,7 +23,7 @@ test_assert(__LINE__, strpos($edit_js, "qs('#k3ln_toggle')") !== false, 'linenum
 // 既定はオン
 test_assert(__LINE__, strpos($js, "input.value !== '0'") !== false, 'linenum: on by default unless the flag is 0 (#381)');
 test_assert(__LINE__, preg_match("/'editor_line_number_default' => \[[^\]]*'default' => TRUE/", $conf) === 1, 'linenum: config default is TRUE (#381)');
-test_assert(__LINE__, strpos($edit_action, "kona3getConf('editor_line_number_default', TRUE)") !== false, 'linenum: edit action passes the config (#381)');
+test_assert(__LINE__, strpos($edit_action, "isset(\$kona3conf['editor_line_number_default'])") !== false, 'linenum: edit action passes the config with isset so FALSE is honoured (#381, #412)');
 foreach (['conf.ja.inc.php', 'conf.en.inc.php'] as $f) {
     $c = file_get_contents($root . '/lang/' . $f);
     test_assert(__LINE__, strpos($c, 'editor_line_number_default') !== false, "linenum: {$f} documents the setting (#381)");
