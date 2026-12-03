@@ -573,6 +573,13 @@ function setButtonsDisabled(stat) {
 }
 
 function countText() {
+  // The admin can hide the counter (editor_show_counter). The span
+  // starts out empty, so returning early keeps it hidden.
+  const counterFlag = qs('#editor_show_counter')
+  if (counterFlag && counterFlag.value === '0') {
+    qq('#edit_counter').html('')
+    return
+  }
   let s = ''
   let txt = qq('#edit_txt').val()
   const counterTag = [['{{{#count', '}}}'], ['```#count', '```'], [':::count', ':::'], [':::#count', ':::'], [':::summary', ':::'], ['{{{#summary', '}}}']]
