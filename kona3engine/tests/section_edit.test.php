@@ -1,0 +1,133 @@
+<?php
+require_once __DIR__ . '/test_common.inc.php';
+require_once dirname(__DIR__) . '/kona3section.inc.php';
+
+// Test for the section split used by the section editing (issue #239)
+
+$join = function ($secs) {
+    return implode('', array_map(function ($s) { return $s['text']; }, $secs));
+};
+
+// --- Kona notation ---
+$kona = "intro line\n* A\nbody a\n** A-1\nbody a1\n* B\nbody b\n";
+$s = kona3edit_split_sections($kona, 'txt');
+test_eq(__LINE__, count($s), 4, 'kona: preamble + 3 sections');
+test_eq(__LINE__, $s[0]['level'], 0, 'kona: preamble level');
+test_eq(__LINE__, $s[0]['title'], '', 'kona: preamble title');
+test_eq(__LINE__, $s[0]['text'], "intro line\n", 'kona: preamble text');
+test_eq(__LINE__, $s[1]['level'], 1, 'kona: level 1');
+test_eq(__LINE__, $s[1]['title'], 'A', 'kona: title A');
+test_eq(__LINE__, $s[2]['level'], 2, 'kona: level 2');
+test_eq(__LINE__, $s[2]['title'], 'A-1', 'kona: title A-1');
+test_eq(__LINE__, $s[3]['title'], 'B', 'kona: title B');
+test_eq(__LINE__, $s[2]['text'], "** A-1\nbody a1\n", 'kona: section text');
+test_eq(__LINE__, $join($s), $kona, 'kona: concat equals source');
+foreach ($s as $i => $sec) {
+    test_eq(__LINE__, $sec['id'], $i, "kona: id $i");
+}
+
+// no preamble
+$s = kona3edit_split_sections("* A\nx\n* B\ny\n", 'txt');
+test_eq(__LINE__, count($s), 2, 'kona: no preamble');
+test_eq(__LINE__, $s[0]['level'], 1, 'kona: first is heading');
+
+// mark headings, indented line
+$mk = "■ Big\n●Mid\n▲ Small\n▼ Four\n * not heading\n";
+$s = kona3edit_split_sections($mk, 'txt');
+test_eq(__LINE__, count($s), 4, 'kona marks: 4 sections');
+test_eq(__LINE__, $s[0]['level'], 1, 'kona marks: ■');
+test_eq(__LINE__, $s[1]['level'], 2, 'kona marks: ●');
+test_eq(__LINE__, $s[2]['level'], 3, 'kona marks: ▲');
+test_eq(__LINE__, $s[3]['level'], 4, 'kona marks: ▼');
+test_eq(__LINE__, $s[1]['title'], 'Mid', 'kona marks: title');
+test_eq(__LINE__, $join($s), $mk, 'kona marks: concat');
+
+// {{{ block
+$blk = "* A\n{{{\n* not heading\n}}}\n* B\n{{{ one }}}\n* C\n";
+$s = kona3edit_split_sections($blk, 'txt');
+test_eq(__LINE__, count($s), 3, 'kona block: * in {{{ is not a heading');
+test_eq(__LINE__, $s[0]['text'], "* A\n{{{\n* not heading\n}}}\n", 'kona block: text');
+test_eq(__LINE__, $join($s), $blk, 'kona block: concat');
+
+// CRLF
+$crlf = "* A\r\nx\r\n* B\r\ny";
+$s = kona3edit_split_sections($crlf, 'txt');
+test_eq(__LINE__, count($s), 2, 'crlf: sections');
+test_eq(__LINE__, $s[0]['title'], 'A', 'crlf: title trimmed');
+test_eq(__LINE__, $join($s), $crlf, 'crlf: concat');
+
+// empty
+test_eq(__LINE__, kona3edit_split_sections('', 'txt'), [], 'empty text');
+
+// --- Markdown ---
+$md = "pre\n# H1\ntext\n## H2\ntext2\n```\n# in fence\n```\n# H1b\n#nospace\n";
+$s = kona3edit_split_sections($md, 'md');
+test_eq(__LINE__, count($s), 5, 'md: preamble + 4 sections (#nospace is a heading)');
+test_eq(__LINE__, $s[0]['level'], 0, 'md: preamble');
+test_eq(__LINE__, $s[1]['title'], 'H1', 'md: H1');
+test_eq(__LINE__, $s[2]['level'], 2, 'md: H2');
+test_eq(__LINE__, $s[2]['text'], "## H2\ntext2\n```\n# in fence\n```\n", 'md: fence kept in section');
+test_eq(__LINE__, $s[3]['title'], 'H1b', 'md: H1b');
+test_eq(__LINE__, $s[4]['title'], 'nospace', 'md: #nospace is a heading');
+test_eq(__LINE__, $s[4]['level'], 1, 'md: #nospace level');
+test_eq(__LINE__, $join($s), $md, 'md: concat');
+
+// #freeze on the first line only
+$s = kona3edit_split_sections("#freeze\n# A\n#freeze\n", 'md');
+test_eq(__LINE__, count($s), 3, 'md freeze: first-line #freeze is a plugin');
+test_eq(__LINE__, $s[0]['level'], 0, 'md freeze: preamble');
+test_eq(__LINE__, $s[1]['title'], 'A', 'md freeze: A');
+test_eq(__LINE__, $s[2]['title'], 'freeze', 'md freeze: later #freeze is a heading');
+$s = kona3edit_split_sections("#freeze(x)\n# A\n", 'md');
+test_eq(__LINE__, count($s), 2, 'md freeze: with args');
+$s = kona3edit_split_sections("#freezer\n", 'md');
+test_eq(__LINE__, $s[0]['level'], 1, 'md freeze: #freezer is a heading');
+
+// ~~~ fence
+$mdt = "# A\n~~~\n# no\n```\n# no2\n~~~\n# B\n";
+$s = kona3edit_split_sections($mdt, 'md');
+test_eq(__LINE__, count($s), 2, 'md tilde fence: 2 sections');
+test_eq(__LINE__, $s[1]['title'], 'B', 'md tilde fence: B');
+test_eq(__LINE__, $join($s), $mdt, 'md tilde fence: concat');
+
+// ■●▲ in Markdown
+$s = kona3edit_split_sections("■ a\n●b\n▲ c\n", 'md');
+test_eq(__LINE__, count($s), 3, 'md marks: 3 sections');
+test_eq(__LINE__, $s[0]['level'], 1, 'md marks: ■');
+test_eq(__LINE__, $s[1]['level'], 2, 'md marks: ●');
+test_eq(__LINE__, $s[2]['level'], 3, 'md marks: ▲');
+
+// comment block
+$mdc = "# A\n  <!--\n# no\n-->\n# B\n<!-- # one line -->\n# C\n";
+$s = kona3edit_split_sections($mdc, 'md');
+test_eq(__LINE__, count($s), 3, 'md comment: 3 sections');
+test_eq(__LINE__, $s[1]['title'], 'B', 'md comment: B');
+test_eq(__LINE__, $s[2]['title'], 'C', 'md comment: C');
+test_eq(__LINE__, $join($s), $mdc, 'md comment: concat');
+
+// --- hash ---
+$s = kona3edit_split_sections("* A\nsame\n* B\nsame\n", 'txt');
+foreach ($s as $sec) {
+    test_eq(__LINE__, $sec['hash'], kona3getPageHash($sec['text']), 'hash matches text');
+}
+test_eq(__LINE__, $s[0]['hash'] !== $s[1]['hash'], true, 'different content, different hash');
+
+// --- find / replace ---
+$src = "* A\nx\n* B\ny\n* C\nz\n";
+$s = kona3edit_split_sections($src, 'txt');
+test_eq(__LINE__, kona3edit_find_section($s, 1, $s[1]['hash'], $s[0]['hash'], $s[2]['hash']), 1, 'find: by id');
+test_eq(__LINE__, kona3edit_find_section($s, 0, $s[2]['hash'], $s[1]['hash'], ''), 2, 'find: by unique hash after shift');
+test_eq(__LINE__, kona3edit_find_section($s, 1, kona3getPageHash('zzz'), '', ''), false, 'find: no match');
+
+// duplicate sections [A, T, B, T, C]
+$d = kona3edit_split_sections("* A\na\n* T\nt\n* B\nb\n* T\nt\n* C\nc\n", 'txt');
+test_eq(__LINE__, kona3edit_find_section($d, 1, $d[1]['hash'], $d[0]['hash'], $d[2]['hash']), 1, 'find: first of duplicates');
+test_eq(__LINE__, kona3edit_find_section($d, 3, $d[3]['hash'], $d[2]['hash'], $d[4]['hash']), 3, 'find: second of duplicates');
+test_eq(__LINE__, kona3edit_find_section($d, 1, $d[1]['hash'], $d[4]['hash'], $d[0]['hash']), false, 'find: duplicates, wrong fingerprint');
+
+// identical section inserted before the target: [P, T', T] cannot be told apart
+$ins = kona3edit_split_sections("* P\np\n* T\nt\n* T\nt\n", 'txt');
+test_eq(__LINE__, kona3edit_find_section($ins, 1, $ins[1]['hash'], $ins[0]['hash'], ''), false, 'find: inserted identical section is a conflict');
+
+test_eq(__LINE__, kona3edit_replace_section($s, 1, "* B\nNEW"), "* A\nx\n* B\nNEW\n* C\nz\n", 'replace: newline added');
+test_eq(__LINE__, kona3edit_replace_section($s, 2, "* C\nNEW"), "* A\nx\n* B\ny\n* C\nNEW", 'replace: last section as is');

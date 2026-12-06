@@ -1766,3 +1766,33 @@ ul.topnavi a
 @media print {
   #kona3_sitenav, .kona3-masthead-search { display:none !important; }
 }
+
+/* section edit (issue #239) */
+.login_bar1 form { display: inline-block; vertical-align: middle; }
+.kona3-section-menu { position: relative; display: inline-block; vertical-align: middle; }
+.kona3-section-menu-toggle { font-size: 0.8em; padding: 0.4em 0.6em; }
+.kona3-section-menu-list {
+  position: absolute; left: 0; top: 100%; z-index: 100;
+  list-style: none; margin: 2px 0 0 0; padding: 0; min-width: 10em;
+  background: var(--k3-color-bg, #ffffff);
+  border: 1px solid var(--k3-color-border, #e4e7eb);
+  box-shadow: 0 2px 6px rgba(0, 0, 0, 0.15);
+}
+.kona3-section-menu-list li { margin: 0; padding: 0; }
+.kona3-section-menu-list a { display: block; padding: 0.4em 0.8em; font-size: 0.9em; }
+.kona3-secedit-btn {
+  margin-left: 0.5em; padding: 0 0.5em; font-size: 0.7em; line-height: 1.6;
+  cursor: pointer; vertical-align: middle;
+}
+.kona3-secedit-toolbar { margin: 0 0 0.5em 0; }
+.kona3-secedit-box {
+  margin: 0.5em 0; padding: 0.5em;
+  border: 1px solid var(--k3-color-border, #e4e7eb);
+  background: var(--k3-color-bg, #ffffff);
+}
+.kona3-secedit-textarea {
+  box-sizing: border-box; width: 100%; min-height: 12em;
+  font-family: monospace; font-size: 0.95em;
+}
+.kona3-secedit-msg { margin: 0.3em 0; color: #c0392b; font-size: 0.9em; }
+.kona3-secedit-notice { margin: 0.3em 0; color: #c0392b; font-size: 0.85em; }
