@@ -131,6 +131,7 @@ function kona3conf_getConfigItems()
             'editor_highlight_default' => ['label' => 'Editor Syntax Highlight Default', 'default' => TRUE, 'type' => 'bool'],
             'editor_line_number_default' => ['label' => 'Editor Line Numbers Default', 'default' => TRUE, 'type' => 'bool'],
             'editor_show_counter' => ['label' => 'Editor Character Counter', 'default' => TRUE, 'type' => 'bool'],
+            'editor_section_edit' => ['label' => 'Section Edit', 'default' => TRUE, 'type' => 'bool'],
         ],
         'Uploader' => [
             'image_pattern' => ['label' => 'Image Pattern', 'default' => '(png|jpg|jpeg|gif|bmp|ico|svg|webp)', 'type' => 'string'],

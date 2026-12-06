@@ -163,6 +163,15 @@ function kona3_action_show($actionMode = "")
         'font-size: 0.8em; background-color: white; color: blue; padding: 0.4em;'
     ) : '';
 
+    // section edit (issue #239)
+    $section_edit = FALSE;
+    if ($is_login && $file_exists && $actionMode != 'print' && !kona3static_isStaticMode() &&
+        ($ext == '.txt' || $ext == '.md') &&
+        (isset($kona3conf['editor_section_edit']) ? $kona3conf['editor_section_edit'] : TRUE)) {
+        $section_edit = TRUE;
+        $kona3conf['js'][] = kona3getResourceURL('show_section.js', TRUE);
+    }
+
     // show
     $templateFile = 'show.html';
     if ($actionMode == 'print') {
@@ -177,6 +186,7 @@ function kona3_action_show($actionMode = "")
         // for edit
         "is_login" => $is_login,
         "edit_button_html" => $edit_button_html,
+        "section_edit" => $section_edit,
     ]);
 }
 
