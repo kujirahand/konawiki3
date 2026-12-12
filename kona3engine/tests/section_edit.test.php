@@ -131,3 +131,41 @@ test_eq(__LINE__, kona3edit_find_section($ins, 1, $ins[1]['hash'], $ins[0]['hash
 
 test_eq(__LINE__, kona3edit_replace_section($s, 1, "* B\nNEW"), "* A\nx\n* B\nNEW\n* C\nz\n", 'replace: newline added');
 test_eq(__LINE__, kona3edit_replace_section($s, 2, "* C\nNEW"), "* A\nx\n* B\ny\n* C\nNEW", 'replace: last section as is');
+
+// --- effective ext (metadata mode wins over the file extension) ---
+test_eq(__LINE__, kona3edit_effective_ext('txt', 'Markdown'), 'md', 'effective_ext: txt + Markdown');
+test_eq(__LINE__, kona3edit_effective_ext('md', 'KonaNotation'), 'txt', 'effective_ext: md + KonaNotation');
+test_eq(__LINE__, kona3edit_effective_ext('txt', ''), 'txt', 'effective_ext: no mode (txt)');
+test_eq(__LINE__, kona3edit_effective_ext('md', 'Other'), 'md', 'effective_ext: other mode (md)');
+
+// --- kona3lock_save_checked ---
+$lock_f = tempnam(sys_get_temp_dir(), 'kona3sec');
+file_put_contents($lock_f, 'old');
+test_eq(__LINE__, kona3lock_save_checked($lock_f, 'new', kona3getPageHash('old')), true, 'save_checked: matching hash saves');
+test_eq(__LINE__, file_get_contents($lock_f), 'new', 'save_checked: content replaced');
+test_eq(__LINE__, kona3lock_save_checked($lock_f, 'newer', kona3getPageHash('old')), 'conflict', 'save_checked: stale hash conflicts');
+test_eq(__LINE__, file_get_contents($lock_f), 'new', 'save_checked: content unchanged on conflict');
+unlink($lock_f);
+$lock_f = sys_get_temp_dir() . '/kona3sec_new_' . getmypid() . '.txt';
+@unlink($lock_f);
+test_eq(__LINE__, kona3lock_save_checked($lock_f, 'created', kona3getPageHash('')), true, 'save_checked: new file with empty hash');
+test_eq(__LINE__, file_get_contents($lock_f), 'created', 'save_checked: new file content');
+unlink($lock_f);
+
+// --- Kona: a {{{ block closes only with the same number of braces ---
+$kb = "* A\n{{{{\n* no\n}}}\n* no2\n}}}}\n* B\n";
+$s = kona3edit_split_sections($kb, 'txt');
+test_eq(__LINE__, count($s), 2, 'kona braces: 2 sections');
+test_eq(__LINE__, $s[0]['title'], 'A', 'kona braces: A');
+test_eq(__LINE__, $s[1]['title'], 'B', 'kona braces: B');
+test_eq(__LINE__, $s[0]['text'], "* A\n{{{{\n* no\n}}}\n* no2\n}}}}\n", 'kona braces: A holds the whole block');
+test_eq(__LINE__, $join($s), $kb, 'kona braces: concat');
+
+// --- Markdown fences follow the real parser ---
+$s = kona3edit_split_sections("# A\n:::\n# no\n:::\n# B\n", 'md');
+test_eq(__LINE__, count($s), 2, 'md ::: fence: 2 sections');
+$s = kona3edit_split_sections("# A\n```\n# no\n  ```\n# B\n", 'md');
+test_eq(__LINE__, count($s), 2, 'md indented closing fence: 2 sections');
+$s = kona3edit_split_sections("# A\n````\n# no\n```\n# no2\n````\n# B\n", 'md');
+test_eq(__LINE__, count($s), 2, 'md 4-char fence is not closed by 3: 2 sections');
+test_eq(__LINE__, $s[1]['title'], 'B', 'md 4-char fence: B found');

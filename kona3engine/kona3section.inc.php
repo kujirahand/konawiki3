@@ -5,6 +5,20 @@
  */
 
 /**
+ * Split format: the metadata mode wins over the file extension (same as show).
+ *
+ * @param string $file_ext 'txt' or 'md'
+ * @param string $mode 'Markdown' / 'KonaNotation' / other
+ * @return string 'txt' or 'md'
+ */
+function kona3edit_effective_ext($file_ext, $mode)
+{
+    if ($mode === 'Markdown') { return 'md'; }
+    if ($mode === 'KonaNotation') { return 'txt'; }
+    return $file_ext;
+}
+
+/**
  * Split a page source into sections.
  * The 'text' of all sections concatenated equals the original $txt.
  *
@@ -27,8 +41,9 @@ function kona3edit_split_sections($txt, $ext)
 
     $sections = [];
     $cur = ['level' => 0, 'title' => '', 'text' => ''];
-    $in_block = FALSE; // {{{ ... }}} (Kona) or ``` fence (Markdown)
-    $fence = '';
+    $block_braces = 0; // number of braces opening a {{{ block (Kona), 0 when outside
+    $fence_ch = '';    // fence character of an open fenced block (Markdown)
+    $fence_len = 0;
     $in_comment = FALSE;
     foreach ($lines as $li => $line) {
         $level = 0;
@@ -38,12 +53,16 @@ function kona3edit_split_sections($txt, $ext)
                 if (strpos($line, '-->') !== FALSE) {
                     $in_comment = FALSE;
                 }
-            } else if ($fence !== '') {
-                if (strncmp($line, $fence, 3) === 0) {
-                    $fence = '';
+            } else if ($fence_ch !== '') {
+                // closes only with the same char repeated at least as many times (review of #415)
+                $t = trim($line);
+                if (preg_match('/^' . preg_quote($fence_ch, '/') . '{' . $fence_len . ',}$/', $t)) {
+                    $fence_ch = '';
+                    $fence_len = 0;
                 }
-            } else if (preg_match('/^(```|~~~)/', $line, $mm)) {
-                $fence = $mm[1];
+            } else if (preg_match('/^(`{3,}|~{3,}|:{3,})/', $line, $mm)) {
+                $fence_ch = $mm[1][0];
+                $fence_len = strlen($mm[1]);
             } else if (preg_match('/^[ \t]*<!--/', $line)) {
                 if (strpos($line, '-->', strpos($line, '<!--') + 4) === FALSE) {
                     $in_comment = TRUE;
@@ -58,13 +77,16 @@ function kona3edit_split_sections($txt, $ext)
                 $title = trim($mm[2]);
             }
         } else {
-            if ($in_block) {
-                if (strpos($line, '}}}') !== FALSE) {
-                    $in_block = FALSE;
+            if ($block_braces > 0) {
+                // closes only with the same number of braces at the end of a line (review of #415)
+                $trimmed = rtrim($line, "\r\n");
+                if (preg_match('/\}{' . $block_braces . ',}$/', $trimmed)) {
+                    $block_braces = 0;
                 }
-            } else if (strncmp($line, '{{{', 3) === 0) {
-                if (strpos($line, '}}}', 3) === FALSE) {
-                    $in_block = TRUE;
+            } else if (preg_match('/^(\{{3,})/', $line, $mm)) {
+                $n = strlen($mm[1]);
+                if (strpos($line, str_repeat('}', $n), $n) === FALSE) {
+                    $block_braces = $n;
                 }
             } else if (preg_match('/^(\*+)(.*)$/s', $line, $mm)) {
                 $level = strlen($mm[1]);

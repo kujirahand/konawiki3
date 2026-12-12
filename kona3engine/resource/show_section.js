@@ -13,6 +13,7 @@
   let active = false
   let notice = null
   let allSections = []
+  let pageHash = ''
 
   // ---- dropdown ----
   function closeMenu() {
@@ -69,9 +70,26 @@
   function mainHeadings() {
     const list = []
     main.querySelectorAll('h1, h2, h3, h4, h5, h6').forEach(function (h) {
-      if (!h.closest('.kona3-secedit-box')) { list.push(h) }
+      if (!h.closest('.kona3-secedit-box') && !h.closest('.allpage_header, .allpage_footer')) { list.push(h) }
     })
     return list
+  }
+
+  // nodes before the first heading (the preamble), which may share a wrapper with it
+  function preambleNodes() {
+    const first = mainHeadings()[0]
+    const nodes = []
+    if (first) {
+      const parent = first.parentNode
+      for (let n = parent.firstChild; n && n !== first; n = n.nextSibling) {
+        nodes.push(n)
+      }
+      return nodes
+    }
+    const contents = main.querySelector('.contents')
+    if (!contents) { return nodes }
+    contents.childNodes.forEach(function (n) { nodes.push(n) })
+    return nodes
   }
 
   function postForm(params) {
@@ -102,6 +120,7 @@
         }
         const pre = msg.sections.filter(function (s) { return s.level === 0 && s.text !== '' })[0]
         allSections = msg.sections
+        pageHash = msg.page_hash || ''
         active = true
         if (pre) { addPreambleButton(pre) }
         heads.forEach(function (h, i) { addButton(h, secs[i], false) })
@@ -137,13 +156,9 @@
   // ---- editor ----
   function openEditor(anchor, sec, isPre) {
     // elements belonging to the section
-    const hidden = []
+    let hidden = []
     if (isPre) {
-      let n = anchor.nextSibling
-      while (n && !(n.nodeType === 1 && (HEADING_RE.test(n.tagName) || n.querySelector && n.querySelector('h1,h2,h3,h4,h5,h6')))) {
-        hidden.push(n)
-        n = n.nextSibling
-      }
+      hidden = preambleNodes()
     } else {
       let n = anchor.nextSibling
       while (n && !(n.nodeType === 1 && HEADING_RE.test(n.tagName))) {
@@ -173,8 +188,14 @@
     box.appendChild(msgEl)
 
     const saved = hidden.map(function (n) {
-      const old = n.nodeType === 1 ? n.style.display : null
-      if (n.nodeType === 1) { n.style.display = 'none' }
+      let old = null
+      if (n.nodeType === 1) {
+        old = n.style.display
+        n.style.display = 'none'
+      } else if (n.nodeType === 3) {
+        old = n.textContent
+        n.textContent = ''
+      }
       return [n, old]
     })
     anchor.parentNode.insertBefore(box, anchor.nextSibling)
@@ -185,7 +206,13 @@
 
     cancel.addEventListener('click', function () {
       box.remove()
-      saved.forEach(function (p) { if (p[0].nodeType === 1) { p[0].style.display = p[1] } })
+      saved.forEach(function (p) {
+        if (p[0].nodeType === 1) {
+          p[0].style.display = p[1]
+        } else if (p[0].nodeType === 3) {
+          p[0].textContent = p[1]
+        }
+      })
       if (btn) { btn.disabled = false }
     })
 
@@ -196,6 +223,7 @@
       params.append('i_mode', 'ajax')
       params.append('q', 'section_save')
       params.append('edit_token', getToken())
+      params.append('page_hash', pageHash)
       params.append('section_id', String(sec.id))
       params.append('section_hash', sec.hash)
       const pos = allSections.findIndex(function (s) { return s.id === sec.id })

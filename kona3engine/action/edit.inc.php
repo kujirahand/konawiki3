@@ -826,6 +826,13 @@ function kona3_trywrite(&$txt, &$a_hash, $i_mode, &$result)
     // テキストが空白ならファイルを削除
     if (trim($edit_txt) === "") {
         // remove
+        // 削除直前にも現行本文を再確認する (issue #239 レビュー対応)
+        if (file_exists($fname)) {
+            $now_txt = kona3lock_load($fname);
+            if ($now_txt !== FALSE && kona3getPageHash($now_txt) !== $a_hash) {
+                return kona3_conflict($edit_txt, $now_txt, $i_mode);
+            }
+        }
         @unlink($fname);
         if ($old_fname !== '' && file_exists($old_fname)) {
             @unlink($old_fname);
@@ -834,7 +841,19 @@ function kona3_trywrite(&$txt, &$a_hash, $i_mode, &$result)
         kona3db_writePage($page, trim($edit_txt), $user_id, $tags);
     } else {
         // write
-        $b = kona3lock_save($fname, $edit_txt);
+        // 既存ファイルは排他ロック内で現行本文を再検証してから書く (issue #239 レビュー対応)
+        if (file_exists($fname)) {
+            $b = kona3lock_save_checked($fname, $edit_txt, $a_hash);
+        } else {
+            $b = kona3lock_save($fname, $edit_txt);
+        }
+        if ($b === 'conflict') {
+            $now_txt = kona3lock_load($fname);
+            if ($now_txt === FALSE) {
+                $now_txt = $txt;
+            }
+            return kona3_conflict($edit_txt, $now_txt, $i_mode);
+        }
         if ($b === FALSE) {
             $msg = lang('Could not write file.');
             kona3_edit_err($msg, $i_mode, $postId);
@@ -1642,7 +1661,11 @@ function kona3edit_section_load($page)
     if ($fext !== 'txt' && $fext !== 'md') {
         return FALSE;
     }
-    return [$txt, $fext];
+    // 分割形式は表示側と同じくメタデータの mode を優先する (issue #239 レビュー対応)
+    $meta = kona3db_loadPageMeta($page);
+    $mode = (is_array($meta) && isset($meta['mode'])) ? $meta['mode'] : '';
+    // 3番目の要素は実ファイルの拡張子 (保存時の edit_ext に使う)
+    return [$txt, kona3edit_effective_ext($fext, $mode), $fext];
 }
 
 function kona3edit_section_enabled()
@@ -1705,7 +1728,13 @@ function kona3edit_section_save_ajax($page)
         $ng('Page not found.');
         return;
     }
-    list($cur_txt, $ext) = $loaded;
+    list($cur_txt, $ext, $file_ext) = $loaded;
+    // 全体ハッシュが送られてきた場合は、読み込み時点から変わっていないか確認する
+    $page_hash = kona3param('page_hash', '');
+    if (is_string($page_hash) && $page_hash !== '' && !hash_equals(kona3getPageHash($cur_txt), $page_hash)) {
+        $ng(lang('Edit conflict') . ': the section was changed by someone else. Please reload the page.');
+        return;
+    }
     $sections = kona3edit_split_sections($cur_txt, $ext);
     $idx = kona3edit_find_section($sections, $section_id, $section_hash, $prev_hash, $next_hash);
     if ($idx === FALSE) {
@@ -1720,7 +1749,7 @@ function kona3edit_section_save_ajax($page)
     $cur_hash = kona3getPageHash($cur_txt);
     $_REQUEST['edit_txt'] = $full;
     $_REQUEST['a_hash'] = $cur_hash;
-    $_REQUEST['edit_ext'] = $ext;
+    $_REQUEST['edit_ext'] = $file_ext;
     $_REQUEST['tags'] = $tags;
     $_REQUEST['a_mode'] = 'trywrite';
     $result = FALSE;
