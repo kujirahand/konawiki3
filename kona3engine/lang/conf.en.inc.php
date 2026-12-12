@@ -57,6 +57,7 @@ return [
         'editor_highlight_default' => ['desc' => 'If true, syntax highlighting in the editor is on by default. A choice made by each user in Tools > Settings takes precedence.'],
         'editor_line_number_default' => ['desc' => 'If true, line numbers are shown in the editor by default. A choice made by each user in Tools > Settings takes precedence.'],
         'editor_show_counter' => ['desc' => 'If true, the character count (total) is shown in the editor.'],
+        'editor_section_edit' => ['desc' => 'If true, section-by-section editing is available on the page view.'],
         'image_pattern' => ['desc' => 'Regular expression of file extensions treated as images.'],
         'allow_upload' => ['desc' => 'If true, logged-in users can attach files.'],
         'allow_upload_ext' => ['desc' => 'File extensions allowed for upload, separated by semicolons. Never add executable types such as php.'],

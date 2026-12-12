@@ -10,6 +10,14 @@
           <div class="login_bar1">
             <!-- edit button -->
              {{ $edit_button_html | raw }}
+             {{ if $section_edit }}
+             <span class="kona3-section-menu" data-save-label="{{ "Save" | lang }}" data-cancel-label="{{ "Cancel" | lang }}">
+               <button type="button" class="pure-button kona3-section-menu-toggle" aria-haspopup="true" aria-expanded="false">▼</button>
+               <ul class="kona3-section-menu-list" style="display:none;">
+                 <li><a href="#" class="kona3-section-menu-item">{{ "Section Edit" | lang }}</a></li>
+               </ul>
+             </span>
+             {{ endif }}
           </div>
           {{ endif }}
           {{ if $show_char_count }}
