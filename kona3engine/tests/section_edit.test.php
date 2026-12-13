@@ -210,7 +210,6 @@ $sec_js_test_path = __DIR__ . '/js/show_section.test.js';
 test_assert(__LINE__, strpos((string) file_get_contents($sec_js_path), 'DOMContentLoaded') !== false, 'show_section.js: waits for DOMContentLoaded');
 $sec_js_src = (string) file_get_contents($sec_js_path);
 test_assert(__LINE__, strpos($sec_js_src, 'kona3-secedit-backdrop') !== false, 'show_section.js: uses the overlay backdrop');
-test_assert(__LINE__, strpos($sec_js_src, "menuSpanLabel('cancel')") === false, 'show_section.js: no cancel button');
 
 // --- overlay CSS ---
 $sec_css = (string) file_get_contents(dirname(__DIR__) . '/resource/kona3def.css');
@@ -218,6 +217,10 @@ test_assert(__LINE__, strpos($sec_css, '.kona3-secedit-backdrop') !== false, 'cs
 test_assert(__LINE__, strpos($sec_css, 'position: fixed') !== false, 'css: position: fixed');
 $sec_media = strpos($sec_css, '@media (max-width: 640px)');
 test_assert(__LINE__, $sec_media !== false && strpos($sec_css, '.kona3-secedit-box', $sec_media) !== false, 'css: mobile rule for the box');
+$sec_css_start = strpos($sec_css, '/* section edit');
+$sec_css_part = $sec_css_start === false ? '' : substr($sec_css, $sec_css_start);
+test_assert(__LINE__, $sec_css_part !== '' && strpos($sec_css_part, 'width: 100vw') === false, 'css: no width: 100vw in the section edit part');
+test_assert(__LINE__, strpos($sec_js_src, 'kona3-secedit-cancel') !== false, 'show_section.js: has the cancel button');
 $node = trim((string) shell_exec('command -v node 2>/dev/null'));
 if ($node !== '') {
     $cout = [];

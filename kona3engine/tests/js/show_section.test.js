@@ -243,8 +243,11 @@ async function main_() {
         assert.ok(ta, 'overlay: textarea exists');
         assert.equal(ta.value, sections[0].text, 'overlay: textarea holds the section text');
         const buttons = findAll(backdrop, (c) => c.tagName === 'BUTTON');
-        assert.equal(buttons.length, 1, 'overlay: only the save button is in the panel');
-        assert.equal(buttons.some((b) => b.textContent === 'Cancel'), false, 'overlay: no cancel button');
+        assert.equal(buttons.length, 2, 'overlay: the cancel and save buttons are in the panel');
+        const cancelBtns = buttons.filter((b) => b.className.includes('kona3-secedit-cancel'));
+        assert.equal(cancelBtns.length, 1, 'overlay: one cancel button');
+        assert.equal(cancelBtns[0].textContent, 'Cancel', 'overlay: cancel button has the cancel label');
+        assert.equal(buttons.filter((b) => b.className.includes('pure-button-primary')).length, 1, 'overlay: one save button');
 
         // a second click does not open a second editor
         fire(btn, 'click');
@@ -262,10 +265,19 @@ async function main_() {
         backdrop = findBackdrop();
         assert.ok(backdrop, 'overlay: opens again after cancel');
 
+        // the cancel button cancels too
+        const cancelBtn = findAll(backdrop, (c) => c.className.includes('kona3-secedit-cancel'))[0];
+        assert.ok(cancelBtn, 'overlay: cancel button exists');
+        fire(cancelBtn, 'click');
+        assert.equal(findBackdrop(), undefined, 'overlay: cancel button closes the editor');
+        fire(btn, 'click');
+        backdrop = findBackdrop();
+        assert.ok(backdrop, 'overlay: opens again after the cancel button');
+
         // save posts section_save, and reloads on success
         env.fetchHandler = () => ({ result: 'ok' });
         const before = env.fetchCalls.length;
-        const save = findAll(backdrop, (c) => c.tagName === 'BUTTON')[0];
+        const save = findAll(backdrop, (c) => c.className.includes('pure-button-primary'))[0];
         fire(save, 'click');
         await sleep(20);
         assert.equal(env.fetchCalls.length, before + 1, 'save: fetch is called');
