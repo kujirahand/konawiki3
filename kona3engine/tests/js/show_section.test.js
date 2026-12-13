@@ -35,6 +35,17 @@ class FakeElement {
         return child;
     }
     insertBefore(child) { return this.appendChild(child); }
+    remove() {
+        const p = this.parentNode;
+        if (!p) { return; }
+        p.children = p.children.filter((c) => c !== this);
+        p.firstChild = p.children[0] || null;
+        this.parentNode = null;
+    }
+    focus() {}
+    removeEventListener(type, fn) {
+        this._listeners[type] = (this._listeners[type] || []).filter((f) => f !== fn);
+    }
 }
 
 function fire(el, type) {
@@ -67,6 +78,9 @@ function makeEnv(sections, headings) {
     const env = {
         domReady: false,
         fetchCalls: [],
+        fetchBodies: [],
+        // optional: (url, opts) => response JSON; default is the section_list response
+        fetchHandler: null,
         reloadCount: 0,
     };
     const table = {};
@@ -92,15 +106,19 @@ function makeEnv(sections, headings) {
     doc.querySelectorAll = () => [];
     doc.createElement = (tag) => new FakeElement(tag);
     doc.createTextNode = (text) => { const n = new FakeElement('#text'); n.textContent = text; return n; };
+    env.body = new FakeElement('body');
+    doc.body = env.body;
     env.doc = doc;
 
     global.document = doc;
     global.location = { reload() { env.reloadCount++; } };
-    global.fetch = (url) => {
+    global.fetch = (url, opts) => {
         env.fetchCalls.push(String(url));
-        return Promise.resolve({
-            json: async () => ({ result: 'ok', page_hash: 'h', sections: sections }),
-        });
+        env.fetchBodies.push(opts && opts.body ? String(opts.body) : '');
+        const res = env.fetchHandler
+            ? env.fetchHandler(url, opts)
+            : { result: 'ok', page_hash: 'h', sections: sections };
+        return Promise.resolve({ json: async () => res });
     };
     return env;
 }
@@ -191,6 +209,69 @@ async function main_() {
         // mode did not start: the next click starts again instead of reloading
         fire(env.menuItem, 'click');
         assert.equal(env.reloadCount, 0, 'mismatch: mode is not active');
+    }
+
+    // ---- scenario 7: overlay editor (open, cancel by backdrop click, save) ----
+    {
+        const sections = [
+            { id: 1, level: 1, title: 'S1', anchor: 'aaaa', hash: 'x1', text: '* S1\nbody\n' },
+        ];
+        const h1 = makeHeading('haaaa');
+        const env = makeEnv(sections, [h1]);
+        (0, eval)(src);
+        env.domReady = true;
+        env.doc.readyState = 'interactive';
+        fire(env.doc, 'DOMContentLoaded');
+        fire(env.menuItem, 'click');
+        await sleep(20);
+        const btn = h1.children.find((c) => String(c.className).includes('kona3-secedit-btn'));
+        assert.ok(btn, 'overlay: S1 heading has a button');
+
+        const findBackdrop = () => env.body.children.find((c) => c.className === 'kona3-secedit-backdrop');
+        const findAll = (el, pred, out) => {
+            out = out || [];
+            el.children.forEach((c) => { if (pred(c)) { out.push(c); } findAll(c, pred, out); });
+            return out;
+        };
+
+        // open
+        fire(btn, 'click');
+        let backdrop = findBackdrop();
+        assert.ok(backdrop, 'overlay: backdrop is appended to body');
+        assert.equal(env.body.style.overflow, 'hidden', 'overlay: body scroll is locked');
+        const ta = findAll(backdrop, (c) => c.tagName === 'TEXTAREA')[0];
+        assert.ok(ta, 'overlay: textarea exists');
+        assert.equal(ta.value, sections[0].text, 'overlay: textarea holds the section text');
+        const buttons = findAll(backdrop, (c) => c.tagName === 'BUTTON');
+        assert.equal(buttons.length, 1, 'overlay: only the save button is in the panel');
+        assert.equal(buttons.some((b) => b.textContent === 'Cancel'), false, 'overlay: no cancel button');
+
+        // a second click does not open a second editor
+        fire(btn, 'click');
+        assert.equal(env.body.children.filter((c) => c.className === 'kona3-secedit-backdrop').length, 1, 'overlay: no double open');
+
+        // click inside the panel does not cancel
+        fire(backdrop.children[0], 'click');
+        assert.equal(findBackdrop(), backdrop, 'overlay: click inside the panel keeps it open');
+
+        // click on the backdrop cancels, and the editor can be opened again
+        fire(backdrop, 'click');
+        assert.equal(findBackdrop(), undefined, 'overlay: backdrop click closes the editor');
+        assert.equal(env.body.style.overflow, undefined, 'overlay: scroll lock is restored');
+        fire(btn, 'click');
+        backdrop = findBackdrop();
+        assert.ok(backdrop, 'overlay: opens again after cancel');
+
+        // save posts section_save, and reloads on success
+        env.fetchHandler = () => ({ result: 'ok' });
+        const before = env.fetchCalls.length;
+        const save = findAll(backdrop, (c) => c.tagName === 'BUTTON')[0];
+        fire(save, 'click');
+        await sleep(20);
+        assert.equal(env.fetchCalls.length, before + 1, 'save: fetch is called');
+        const posted = env.fetchCalls[before] + ' ' + env.fetchBodies[before];
+        assert.ok(posted.includes('q=section_save'), 'save: request contains q=section_save: ' + posted);
+        assert.equal(env.reloadCount, 1, 'save: page is reloaded on success');
     }
 
     console.log('show_section.test.js: all tests passed');

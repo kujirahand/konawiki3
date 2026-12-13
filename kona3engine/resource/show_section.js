@@ -11,8 +11,8 @@
     const editForm = document.querySelector('.login_bar1 form')
     if (!main || !toggle || !menuList || !menuItem || !editForm) { return }
 
-    const HEADING_RE = /^H[1-6]$/
     let active = false
+    let editorOpen = false
     let notice = null
     let allSections = []
     let pageHash = ''
@@ -75,23 +75,6 @@
         if (!h.closest('.kona3-secedit-box') && !h.closest('.allpage_header, .allpage_footer')) { list.push(h) }
       })
       return list
-    }
-
-    // nodes before the first heading (the preamble), which may share a wrapper with it
-    function preambleNodes() {
-      const first = mainHeadings()[0]
-      const nodes = []
-      if (first) {
-        const parent = first.parentNode
-        for (let n = parent.firstChild; n && n !== first; n = n.nextSibling) {
-          nodes.push(n)
-        }
-        return nodes
-      }
-      const contents = main.querySelector('.contents')
-      if (!contents) { return nodes }
-      contents.childNodes.forEach(function (n) { nodes.push(n) })
-      return nodes
     }
 
     function postForm(params) {
@@ -158,13 +141,13 @@
     }
 
     function addButton(head, sec) {
-      head.appendChild(makeButton(function () { openEditor(head, sec, false) }))
+      head.appendChild(makeButton(function () { openEditor(sec, false) }))
     }
 
     function addPreambleButton(sec) {
       const bar = document.createElement('div')
       bar.className = 'kona3-secedit-toolbar'
-      bar.appendChild(makeButton(function () { openEditor(bar, sec, true) }))
+      bar.appendChild(makeButton(function () { openEditor(sec, true) }))
       const login = main.querySelector('.kona3_login_bar')
       if (login && login.parentNode === main) {
         main.insertBefore(bar, login.nextSibling)
@@ -174,66 +157,58 @@
     }
 
     // ---- editor ----
-    function openEditor(anchor, sec, isPre) {
-      // elements belonging to the section
-      let hidden = []
-      if (isPre) {
-        hidden = preambleNodes()
-      } else {
-        let n = anchor.nextSibling
-        while (n && !(n.nodeType === 1 && HEADING_RE.test(n.tagName))) {
-          hidden.push(n)
-          n = n.nextSibling
-        }
-      }
+    function openEditor(sec, isPre) {
+      if (editorOpen) { return }
+      editorOpen = true
+
+      const backdrop = document.createElement('div')
+      backdrop.className = 'kona3-secedit-backdrop'
       const box = document.createElement('div')
       box.className = 'kona3-secedit-box'
+
+      const head = document.createElement('div')
+      head.className = 'kona3-secedit-head'
+      const title = document.createElement('span')
+      title.className = 'kona3-secedit-title'
+      title.textContent = (!isPre && sec.title) ? sec.title : 'Section edit'
+      const hint = document.createElement('span')
+      hint.className = 'kona3-secedit-hint'
+      hint.textContent = 'Click outside to cancel'
+      const save = document.createElement('button')
+      save.type = 'button'
+      save.className = 'pure-button pure-button-primary'
+      save.textContent = menuSpanLabel('save')
+      head.appendChild(title)
+      head.appendChild(hint)
+      head.appendChild(save)
+
       const ta = document.createElement('textarea')
       ta.className = 'kona3-secedit-textarea'
       ta.value = sec.text
       const msgEl = document.createElement('div')
       msgEl.className = 'kona3-secedit-msg'
-      const save = document.createElement('button')
-      save.type = 'button'
-      save.className = 'pure-button pure-button-primary'
-      save.textContent = menuSpanLabel('save')
-      const cancel = document.createElement('button')
-      cancel.type = 'button'
-      cancel.className = 'pure-button'
-      cancel.textContent = menuSpanLabel('cancel')
+      box.appendChild(head)
       box.appendChild(ta)
-      box.appendChild(save)
-      box.appendChild(document.createTextNode(' '))
-      box.appendChild(cancel)
       box.appendChild(msgEl)
+      backdrop.appendChild(box)
 
-      const saved = hidden.map(function (n) {
-        let old = null
-        if (n.nodeType === 1) {
-          old = n.style.display
-          n.style.display = 'none'
-        } else if (n.nodeType === 3) {
-          old = n.textContent
-          n.textContent = ''
-        }
-        return [n, old]
-      })
-      anchor.parentNode.insertBefore(box, anchor.nextSibling)
-      // keep the section's "..." button from opening a second editor
-      const btn = anchor.querySelector ? anchor.querySelector('.kona3-secedit-btn') : null
-      if (btn) { btn.disabled = true }
+      const prevOverflow = document.body.style.overflow
+      document.body.style.overflow = 'hidden'
+      document.body.appendChild(backdrop)
       ta.focus()
 
-      cancel.addEventListener('click', function () {
-        box.remove()
-        saved.forEach(function (p) {
-          if (p[0].nodeType === 1) {
-            p[0].style.display = p[1]
-          } else if (p[0].nodeType === 3) {
-            p[0].textContent = p[1]
-          }
-        })
-        if (btn) { btn.disabled = false }
+      function onKey(e) {
+        if (e.key === 'Escape') { closeEditor() }
+      }
+      function closeEditor() {
+        document.removeEventListener('keydown', onKey)
+        backdrop.remove()
+        document.body.style.overflow = prevOverflow
+        editorOpen = false
+      }
+      document.addEventListener('keydown', onKey)
+      backdrop.addEventListener('click', function (e) {
+        if (e.target === backdrop) { closeEditor() }
       })
 
       save.addEventListener('click', function () {
