@@ -46,73 +46,152 @@ function fire(el, type) {
     (el._listeners[type] || []).forEach((fn) => fn(ev));
 }
 
+const sleep = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
+
+// a heading whose parser anchor (<a class="anchor_super" id="h...">) is `anchorId`
+function makeHeading(anchorId) {
+    const h = new FakeElement('h2');
+    const a = new FakeElement('a');
+    a.setAttribute('id', anchorId);
+    h.querySelector = (sel) => (sel === 'a.anchor_super' ? a : null);
+    return h;
+}
+
+function hasEditButton(el) {
+    return el.children.some((c) => String(c.className).includes('kona3-secedit-btn'));
+}
+
 // ---- fake environment ----
-let domReady = false;
-const table = {};
-const main = new FakeElement('div');
-const toggle = new FakeElement('button');
-const menuList = new FakeElement('ul');
-const menuItem = new FakeElement('a');
-const editForm = new FakeElement('form');
-menuList.style.display = 'none';
-editForm.action = 'index.php?FrontPage';
-table['.kona3-section-menu-toggle'] = toggle;
-table['.kona3-section-menu-list'] = menuList;
-table['.kona3-section-menu-item'] = menuItem;
-table['.login_bar1 form'] = editForm;
+// `sections`: what the section_list request returns, `headings`: DOM headings of main
+function makeEnv(sections, headings) {
+    const env = {
+        domReady: false,
+        fetchCalls: [],
+        reloadCount: 0,
+    };
+    const table = {};
+    env.main = new FakeElement('div');
+    env.toggle = new FakeElement('button');
+    env.menuList = new FakeElement('ul');
+    env.menuItem = new FakeElement('a');
+    env.editForm = new FakeElement('form');
+    env.menuList.style.display = 'none';
+    env.editForm.action = 'index.php?FrontPage';
+    if (headings) {
+        env.main.querySelectorAll = () => headings;
+    }
+    table['.kona3-section-menu-toggle'] = env.toggle;
+    table['.kona3-section-menu-list'] = env.menuList;
+    table['.kona3-section-menu-item'] = env.menuItem;
+    table['.login_bar1 form'] = env.editForm;
 
-const doc = new FakeElement('document');
-doc.readyState = 'loading';
-doc.getElementById = (id) => (domReady && id === 'kona3_main' ? main : null);
-doc.querySelector = (sel) => (domReady && table[sel] ? table[sel] : null);
-doc.querySelectorAll = () => [];
-doc.createElement = (tag) => new FakeElement(tag);
-doc.createTextNode = (text) => { const n = new FakeElement('#text'); n.textContent = text; return n; };
+    const doc = new FakeElement('document');
+    doc.readyState = 'loading';
+    doc.getElementById = (id) => (env.domReady && id === 'kona3_main' ? env.main : null);
+    doc.querySelector = (sel) => (env.domReady && table[sel] ? table[sel] : null);
+    doc.querySelectorAll = () => [];
+    doc.createElement = (tag) => new FakeElement(tag);
+    doc.createTextNode = (text) => { const n = new FakeElement('#text'); n.textContent = text; return n; };
+    env.doc = doc;
 
-const fetchCalls = [];
-let reloadCount = 0;
-global.document = doc;
-global.location = { reload() { reloadCount++; } };
-global.fetch = (url) => {
-    fetchCalls.push(String(url));
-    return Promise.resolve({
-        json: async () => ({ result: 'ok', page_hash: 'h', sections: [] }),
-    });
-};
+    global.document = doc;
+    global.location = { reload() { env.reloadCount++; } };
+    global.fetch = (url) => {
+        env.fetchCalls.push(String(url));
+        return Promise.resolve({
+            json: async () => ({ result: 'ok', page_hash: 'h', sections: sections }),
+        });
+    };
+    return env;
+}
 
 async function main_() {
     const src = fs.readFileSync(
         path.join(__dirname, '..', '..', 'resource', 'show_section.js'), 'utf8');
 
-    // 1. loading state, DOM elements absent: no exception, listener registered
-    assert.doesNotThrow(() => (0, eval)(src), 'load while readyState=loading must not throw');
-    assert.equal((doc._listeners.DOMContentLoaded || []).length, 1, 'DOMContentLoaded listener is registered');
-    assert.equal((toggle._listeners.click || []).length, 0, 'no click listener before DOMContentLoaded');
+    // ---- scenario 1-4: initialization, menu toggle, start mode ----
+    {
+        const env = makeEnv([], null);
+        const { doc, toggle, menuList, menuItem } = env;
 
-    // 2. DOM is built, DOMContentLoaded fires: initialized
-    domReady = true;
-    doc.readyState = 'interactive';
-    fire(doc, 'DOMContentLoaded');
-    assert.equal((toggle._listeners.click || []).length, 1, 'toggle gets a click listener after DOMContentLoaded');
-    assert.equal((menuItem._listeners.click || []).length, 1, 'menu item gets a click listener');
+        // 1. loading state, DOM elements absent: no exception, listener registered
+        assert.doesNotThrow(() => (0, eval)(src), 'load while readyState=loading must not throw');
+        assert.equal((doc._listeners.DOMContentLoaded || []).length, 1, 'DOMContentLoaded listener is registered');
+        assert.equal((toggle._listeners.click || []).length, 0, 'no click listener before DOMContentLoaded');
 
-    // 3. toggle opens and closes the menu
-    fire(toggle, 'click');
-    assert.equal(menuList.style.display, 'block', 'first click opens the menu');
-    assert.equal(toggle.getAttribute('aria-expanded'), 'true', 'aria-expanded is true when open');
-    fire(toggle, 'click');
-    assert.equal(menuList.style.display, 'none', 'second click closes the menu');
-    assert.equal(toggle.getAttribute('aria-expanded'), 'false', 'aria-expanded is false when closed');
+        // 2. DOM is built, DOMContentLoaded fires: initialized
+        env.domReady = true;
+        doc.readyState = 'interactive';
+        fire(doc, 'DOMContentLoaded');
+        assert.equal((toggle._listeners.click || []).length, 1, 'toggle gets a click listener after DOMContentLoaded');
+        assert.equal((menuItem._listeners.click || []).length, 1, 'menu item gets a click listener');
 
-    // 4. menu item starts the section mode via fetch
-    fire(menuItem, 'click');
-    await new Promise((resolve) => setTimeout(resolve, 20));
-    assert.equal(fetchCalls.length, 1, 'fetch is called once');
-    assert.ok(fetchCalls[0].includes('q=section_list'), 'fetch URL contains q=section_list: ' + fetchCalls[0]);
+        // 3. toggle opens and closes the menu
+        fire(toggle, 'click');
+        assert.equal(menuList.style.display, 'block', 'first click opens the menu');
+        assert.equal(toggle.getAttribute('aria-expanded'), 'true', 'aria-expanded is true when open');
+        fire(toggle, 'click');
+        assert.equal(menuList.style.display, 'none', 'second click closes the menu');
+        assert.equal(toggle.getAttribute('aria-expanded'), 'false', 'aria-expanded is false when closed');
 
-    // once active, the menu item reloads the page
-    fire(menuItem, 'click');
-    assert.equal(reloadCount, 1, 'menu item reloads when the mode is already active');
+        // 4. menu item starts the section mode via fetch
+        fire(menuItem, 'click');
+        await sleep(20);
+        assert.equal(env.fetchCalls.length, 1, 'fetch is called once');
+        assert.ok(env.fetchCalls[0].includes('q=section_list'), 'fetch URL contains q=section_list: ' + env.fetchCalls[0]);
+
+        // once active (no sections is not a rejection), the menu item reloads the page
+        fire(menuItem, 'click');
+        assert.equal(env.reloadCount, 1, 'menu item reloads when the mode is already active');
+    }
+
+    // ---- scenario 5: headings are matched by anchor, extra headings are skipped ----
+    {
+        const sections = [
+            { id: 0, level: 0, title: '', anchor: '', hash: 'p', text: 'pre\n' },
+            { id: 1, level: 1, title: 'S1', anchor: 'aaaa', hash: 'x1', text: '* S1\n' },
+            { id: 2, level: 1, title: 'S2', anchor: 'bbbb', hash: 'x2', text: '* S2\n' },
+        ];
+        const h1 = makeHeading('haaaa');
+        const hExtra = makeHeading('hzzzz'); // e.g. heading of an included page
+        const h2 = makeHeading('hbbbb');
+        const env = makeEnv(sections, [h1, hExtra, h2]);
+        (0, eval)(src);
+        env.domReady = true;
+        env.doc.readyState = 'interactive';
+        fire(env.doc, 'DOMContentLoaded');
+        fire(env.menuItem, 'click');
+        await sleep(20);
+        assert.equal(hasEditButton(h1), true, 'match: S1 heading gets a button');
+        assert.equal(hasEditButton(h2), true, 'match: S2 heading gets a button');
+        assert.equal(hasEditButton(hExtra), false, 'match: extra heading gets no button');
+        assert.equal(env.main.children.some((c) => c.className === 'kona3-secedit-notice'), false, 'match: no notice');
+        // active now: the next click reloads
+        fire(env.menuItem, 'click');
+        assert.equal(env.reloadCount, 1, 'match: mode is active');
+    }
+
+    // ---- scenario 6: no heading matches: refuse with a notice ----
+    {
+        const sections = [
+            { id: 0, level: 1, title: 'S1', anchor: 'aaaa', hash: 'x1', text: '* S1\n' },
+        ];
+        const hOther = makeHeading('hzzzz');
+        const env = makeEnv(sections, [hOther]);
+        (0, eval)(src);
+        env.domReady = true;
+        env.doc.readyState = 'interactive';
+        fire(env.doc, 'DOMContentLoaded');
+        fire(env.menuItem, 'click');
+        await sleep(20);
+        const notice = env.main.children.find((c) => c.className === 'kona3-secedit-notice');
+        assert.ok(notice, 'mismatch: notice element is added to main');
+        assert.ok(notice.textContent.includes('not available'), 'mismatch: notice says not available: ' + notice.textContent);
+        assert.equal(hasEditButton(hOther), false, 'mismatch: no button is added');
+        // mode did not start: the next click starts again instead of reloading
+        fire(env.menuItem, 'click');
+        assert.equal(env.reloadCount, 0, 'mismatch: mode is not active');
+    }
 
     console.log('show_section.test.js: all tests passed');
 }
