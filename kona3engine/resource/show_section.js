@@ -116,7 +116,25 @@
           }
           const secs = msg.sections.filter(function (s) { return s.level > 0 })
           const heads = mainHeadings()
-          if (secs.length !== heads.length) {
+          // Pair each heading with a section by its parser anchor id, in document
+          // order. Headings that did not come from this page's source (plugins,
+          // #page includes, the skin) are skipped, and so are sections whose
+          // heading was not rendered.
+          const pairs = []
+          let si = 0
+          heads.forEach(function (h) {
+            const a = h.querySelector('a.anchor_super')
+            if (!a) { return }
+            const id = a.getAttribute('id') || a.getAttribute('name') || ''
+            for (let j = si; j < secs.length; j++) {
+              if ('h' + secs[j].anchor === id) {
+                pairs.push([h, secs[j]])
+                si = j + 1
+                break
+              }
+            }
+          })
+          if (secs.length > 0 && pairs.length === 0) {
             showNotice('Section edit is not available for this page (the headings could not be matched).')
             return
           }
@@ -125,7 +143,7 @@
           pageHash = msg.page_hash || ''
           active = true
           if (pre) { addPreambleButton(pre) }
-          heads.forEach(function (h, i) { addButton(h, secs[i], false) })
+          pairs.forEach(function (p) { addButton(p[0], p[1], false) })
         })
         .catch(function () { showNotice('Could not start the section edit.') })
     }

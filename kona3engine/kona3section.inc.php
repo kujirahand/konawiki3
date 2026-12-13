@@ -19,12 +19,30 @@ function kona3edit_effective_ext($file_ext, $mode)
 }
 
 /**
+ * Heading anchor id (without the leading 'h') of a heading.
+ * Same calculation as the parser's heading anchor
+ * (konawiki_parser_render_hx / kona3markdown_parser_render_hx).
+ *
+ * @param int $level heading level (1 or more)
+ * @param string $title heading title
+ * @return string hex crc32
+ */
+function kona3edit_section_anchor($level, $title)
+{
+    $s = '/';
+    for ($j = 1; $j <= $level; $j++) {
+        $s .= $title . '/';
+    }
+    return sprintf('%x', crc32($s));
+}
+
+/**
  * Split a page source into sections.
  * The 'text' of all sections concatenated equals the original $txt.
  *
  * @param string $txt page source
  * @param string $ext 'txt' (KonaNotation) or 'md' (Markdown)
- * @return array list of ['id', 'level', 'title', 'hash', 'text']
+ * @return array list of ['id', 'level', 'title', 'anchor', 'hash', 'text']
  */
 function kona3edit_split_sections($txt, $ext)
 {
@@ -113,6 +131,7 @@ function kona3edit_split_sections($txt, $ext)
             'id' => $i,
             'level' => $s['level'],
             'title' => $s['title'],
+            'anchor' => ($s['level'] > 0) ? kona3edit_section_anchor($s['level'], $s['title']) : '',
             'hash' => kona3getPageHash($s['text']),
             'text' => $s['text'],
         ];

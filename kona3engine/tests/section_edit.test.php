@@ -170,6 +170,40 @@ $s = kona3edit_split_sections("# A\n````\n# no\n```\n# no2\n````\n# B\n", 'md');
 test_eq(__LINE__, count($s), 2, 'md 4-char fence is not closed by 3: 2 sections');
 test_eq(__LINE__, $s[1]['title'], 'B', 'md 4-char fence: B found');
 
+// --- heading anchor (same calculation as the parser) ---
+test_eq(__LINE__, kona3edit_section_anchor(1, 'A'), sprintf('%x', crc32('/A/')), 'anchor: level 1');
+test_eq(__LINE__, kona3edit_section_anchor(2, 'A'), sprintf('%x', crc32('/A/A/')), 'anchor: level 2');
+$s = kona3edit_split_sections("pre\n* A\nx\n", 'txt');
+test_eq(__LINE__, $s[0]['anchor'], '', 'anchor: preamble is empty');
+test_eq(__LINE__, $s[1]['anchor'], sprintf('%x', crc32('/A/')), 'anchor: section A');
+
+// the anchors match the ids the real parsers render, in order
+$anchor_ids = function ($html) {
+    preg_match_all("/<a id='(h[0-9a-f]+)'[^>]*class='anchor_super'/", $html, $mm);
+    return $mm[1];
+};
+$anchor_secs = function ($src, $ext) {
+    $ids = [];
+    foreach (kona3edit_split_sections($src, $ext) as $sec) {
+        if ($sec['level'] > 0) { $ids[] = 'h' . $sec['anchor']; }
+    }
+    return $ids;
+};
+if (!function_exists('konawiki_parser_convert')) {
+    require_once dirname(__DIR__) . '/kona3parser.inc.php';
+}
+if (!function_exists('kona3markdown_parser_convert')) {
+    require_once dirname(__DIR__) . '/kona3parser_md.inc.php';
+}
+$kona_src = "intro\n* Alpha\nbody\n** Beta\nbody\n* Alpha\n■ Mark\n●Sub\n";
+$kona_ids = $anchor_ids(konawiki_parser_convert($kona_src));
+test_eq(__LINE__, count($kona_ids), 5, 'anchor kona: 5 headings rendered');
+test_eq(__LINE__, $kona_ids, $anchor_secs($kona_src, 'txt'), 'anchor kona: matches the parser');
+$md_src = "intro\n# Alpha\nbody\n## Beta\nbody\n# Alpha\n### Gamma\n";
+$md_ids = $anchor_ids(kona3markdown_parser_convert($md_src));
+test_eq(__LINE__, count($md_ids), 4, 'anchor md: 4 headings rendered');
+test_eq(__LINE__, $md_ids, $anchor_secs($md_src, 'md'), 'anchor md: matches the parser');
+
 // --- show_section.js is loaded in <head>: it must wait for DOMContentLoaded ---
 $sec_js_path = dirname(__DIR__) . '/resource/show_section.js';
 $sec_js_test_path = __DIR__ . '/js/show_section.test.js';
