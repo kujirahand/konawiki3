@@ -1785,14 +1785,29 @@ ul.topnavi a
   cursor: pointer; vertical-align: middle;
 }
 .kona3-secedit-toolbar { margin: 0 0 0.5em 0; }
-.kona3-secedit-box {
-  margin: 0.5em 0; padding: 0.5em;
-  border: 1px solid var(--k3-color-border, #e4e7eb);
-  background: var(--k3-color-bg, #ffffff);
+.kona3-secedit-backdrop {
+  position: fixed; inset: 0; z-index: 1000;
+  background: rgba(0, 0, 0, 0.45);
+  display: flex; align-items: center; justify-content: center;
 }
+.kona3-secedit-box {
+  display: flex; flex-direction: column;
+  width: min(960px, 96vw); height: min(640px, 88vh); height: min(640px, 88dvh);
+  padding: 0.6em; box-sizing: border-box;
+  border: 1px solid var(--k3-color-border, #e4e7eb); border-radius: 8px;
+  background: var(--k3-color-bg, #ffffff);
+  box-shadow: 0 8px 30px rgba(0, 0, 0, 0.3);
+}
+.kona3-secedit-head { display: flex; align-items: center; gap: 0.6em; margin-bottom: 0.5em; }
+.kona3-secedit-title { font-weight: bold; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.kona3-secedit-hint { color: #888; font-size: 0.8em; }
+.kona3-secedit-head .pure-button-primary { margin-left: auto; flex: none; }
 .kona3-secedit-textarea {
-  box-sizing: border-box; width: 100%; min-height: 12em;
+  flex: 1; box-sizing: border-box; width: 100%; min-height: 0; resize: none;
   font-family: monospace; font-size: 0.95em;
+}
+@media (max-width: 640px) {
+  .kona3-secedit-box { width: 100vw; height: 100vh; height: 100dvh; border: none; border-radius: 0; }
 }
 .kona3-secedit-msg { margin: 0.3em 0; color: #c0392b; font-size: 0.9em; }
 .kona3-secedit-notice { margin: 0.3em 0; color: #c0392b; font-size: 0.85em; }

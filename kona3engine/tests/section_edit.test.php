@@ -208,6 +208,16 @@ test_eq(__LINE__, $md_ids, $anchor_secs($md_src, 'md'), 'anchor md: matches the 
 $sec_js_path = dirname(__DIR__) . '/resource/show_section.js';
 $sec_js_test_path = __DIR__ . '/js/show_section.test.js';
 test_assert(__LINE__, strpos((string) file_get_contents($sec_js_path), 'DOMContentLoaded') !== false, 'show_section.js: waits for DOMContentLoaded');
+$sec_js_src = (string) file_get_contents($sec_js_path);
+test_assert(__LINE__, strpos($sec_js_src, 'kona3-secedit-backdrop') !== false, 'show_section.js: uses the overlay backdrop');
+test_assert(__LINE__, strpos($sec_js_src, "menuSpanLabel('cancel')") === false, 'show_section.js: no cancel button');
+
+// --- overlay CSS ---
+$sec_css = (string) file_get_contents(dirname(__DIR__) . '/resource/kona3def.css');
+test_assert(__LINE__, strpos($sec_css, '.kona3-secedit-backdrop') !== false, 'css: backdrop is defined');
+test_assert(__LINE__, strpos($sec_css, 'position: fixed') !== false, 'css: position: fixed');
+$sec_media = strpos($sec_css, '@media (max-width: 640px)');
+test_assert(__LINE__, $sec_media !== false && strpos($sec_css, '.kona3-secedit-box', $sec_media) !== false, 'css: mobile rule for the box');
 $node = trim((string) shell_exec('command -v node 2>/dev/null'));
 if ($node !== '') {
     $cout = [];
