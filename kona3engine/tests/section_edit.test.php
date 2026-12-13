@@ -169,3 +169,21 @@ test_eq(__LINE__, count($s), 2, 'md indented closing fence: 2 sections');
 $s = kona3edit_split_sections("# A\n````\n# no\n```\n# no2\n````\n# B\n", 'md');
 test_eq(__LINE__, count($s), 2, 'md 4-char fence is not closed by 3: 2 sections');
 test_eq(__LINE__, $s[1]['title'], 'B', 'md 4-char fence: B found');
+
+// --- show_section.js is loaded in <head>: it must wait for DOMContentLoaded ---
+$sec_js_path = dirname(__DIR__) . '/resource/show_section.js';
+$sec_js_test_path = __DIR__ . '/js/show_section.test.js';
+test_assert(__LINE__, strpos((string) file_get_contents($sec_js_path), 'DOMContentLoaded') !== false, 'show_section.js: waits for DOMContentLoaded');
+$node = trim((string) shell_exec('command -v node 2>/dev/null'));
+if ($node !== '') {
+    $cout = [];
+    $ccode = 0;
+    exec(escapeshellarg($node) . ' --check ' . escapeshellarg($sec_js_path) . ' 2>&1', $cout, $ccode);
+    test_assert(__LINE__, $ccode === 0, 'show_section.js: syntactically valid JS');
+    $out = [];
+    $code = 0;
+    exec(escapeshellarg($node) . ' ' . escapeshellarg($sec_js_test_path) . ' 2>&1', $out, $code);
+    test_assert(__LINE__, $code === 0, 'show_section.js: node tests pass: ' . implode(' ', array_slice($out, -2)));
+} else {
+    echo "# section_edit: node not found, show_section.js tests skipped\n";
+}
