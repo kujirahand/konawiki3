@@ -171,15 +171,17 @@
       const title = document.createElement('span')
       title.className = 'kona3-secedit-title'
       title.textContent = (!isPre && sec.title) ? sec.title : 'Section edit'
-      const hint = document.createElement('span')
-      hint.className = 'kona3-secedit-hint'
-      hint.textContent = 'Click outside to cancel'
+      const cancelBtn = document.createElement('button')
+      cancelBtn.type = 'button'
+      cancelBtn.className = 'pure-button kona3-secedit-cancel'
+      cancelBtn.textContent = menuSpanLabel('cancel')
+      cancelBtn.addEventListener('click', closeEditor)
       const save = document.createElement('button')
       save.type = 'button'
       save.className = 'pure-button pure-button-primary'
       save.textContent = menuSpanLabel('save')
       head.appendChild(title)
-      head.appendChild(hint)
+      head.appendChild(cancelBtn)
       head.appendChild(save)
 
       const ta = document.createElement('textarea')
