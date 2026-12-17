@@ -92,7 +92,7 @@ foreach (['kona3def.css' => $def_nc, 'drawer.css' => $drawer_nc] as $name => $cs
 $memo_ok = preg_match('/#kona3_main\s+\.memo\s*\{([^}]*)\}/', $def_nc, $memo_m) === 1;
 test_assert(__LINE__, $memo_ok, "kona3def.css defines #kona3_main .memo");
 $memo_body = $memo_m[1] ?? '';
-test_assert(__LINE__, preg_match('/margin\\s*:\\s*var\\(--k3-space-2, 0\\.5em\\)\\s+0\\s+var\\(--k3-space-4, 1\\.5em\\)\\s*;/', $memo_body) === 1, "#kona3_main .memo margin is space-2 / 0 / space-4");
+test_assert(__LINE__, preg_match('/margin\\s*:\\s*0\\.3em\\s+0\\s+var\\(--k3-space-4, 1\\.5em\\)\\s*;/', $memo_body) === 1, "#kona3_main .memo margin is 0.3em / 0 / space-4");
 
 // 6. 波括弧の対応が取れていること
 test_eq(__LINE__, substr_count($def_nc, '{'), substr_count($def_nc, '}'), "kona3def.css braces are balanced");
