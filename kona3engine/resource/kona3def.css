@@ -693,6 +693,11 @@
   font-size:0.8em;
 }
 
+#kona3_main .memo
+{
+  margin:var(--k3-space-2, 0.5em) 0 var(--k3-space-4, 1.5em);
+}
+
 .menublock
 {
   background:url(img/menu-middle.gif) repeat-y top left;
