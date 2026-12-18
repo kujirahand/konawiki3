@@ -221,6 +221,11 @@ $sec_css_start = strpos($sec_css, '/* section edit');
 $sec_css_part = $sec_css_start === false ? '' : substr($sec_css, $sec_css_start);
 test_assert(__LINE__, $sec_css_part !== '' && strpos($sec_css_part, 'width: 100vw') === false, 'css: no width: 100vw in the section edit part');
 test_assert(__LINE__, strpos($sec_js_src, 'kona3-secedit-cancel') !== false, 'show_section.js: has the cancel button');
+test_assert(__LINE__, strpos($sec_js_src, 'sessionStorage') !== false, 'show_section.js: keeps the mode in sessionStorage');
+test_assert(__LINE__, strpos($sec_js_src, 'kona3-secedit-modebar') !== false, 'show_section.js: has the mode bar');
+test_assert(__LINE__, strpos($sec_js_src, 'kona3-secedit-off') !== false, 'show_section.js: has the off button');
+test_assert(__LINE__, strpos($sec_css, '.kona3-secedit-modebar') !== false, 'css: mode bar is defined');
+test_assert(__LINE__, strpos((string) file_get_contents(dirname(__DIR__) . '/template/show.html'), 'data-off-label') !== false, 'show.html: has data-off-label');
 $node = trim((string) shell_exec('command -v node 2>/dev/null'));
 if ($node !== '') {
     $cout = [];

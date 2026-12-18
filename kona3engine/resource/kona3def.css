@@ -1790,6 +1790,14 @@ ul.topnavi a
   cursor: pointer; vertical-align: middle;
 }
 .kona3-secedit-toolbar { margin: 0 0 0.5em 0; }
+.kona3-secedit-modebar {
+  display: flex; align-items: center; gap: 0.6em;
+  margin: 0 0 0.5em 0; padding: 0.3em 0.6em; box-sizing: border-box;
+  background: var(--k3-color-bg-subtle, #f5f7fa);
+  border: 1px solid var(--k3-color-border, #e4e7eb); border-radius: 4px;
+  font-size: 0.9em;
+}
+.kona3-secedit-off { margin-left: auto; flex: none; padding: 0.2em 0.8em; font-size: 0.9em; }
 .kona3-secedit-backdrop {
   position: fixed; top: 0; left: 0; width: 100%; height: 100%;
   padding: 12px; box-sizing: border-box; z-index: 1000;
