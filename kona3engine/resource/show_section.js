@@ -12,6 +12,7 @@
     if (!main || !toggle || !menuList || !menuItem || !editForm) { return }
 
     let active = false
+    let starting = false
     let editorOpen = false
     let notice = null
     let allSections = []
@@ -37,17 +38,43 @@
       e.preventDefault()
       closeMenu()
       if (active) {
+        persistSet(false)
         location.reload()
         return
       }
+      persistSet(true)
       startMode()
     })
 
     // ---- helpers ----
+    const attrNames = {
+      save: 'data-save-label', cancel: 'data-cancel-label',
+      section: 'data-section-label', off: 'data-off-label'
+    }
+    const defaultLabels = { save: 'Save', cancel: 'Cancel', section: 'Section Edit', off: 'Section Edit Off' }
     function menuSpanLabel(kind) {
       const menu = document.querySelector('.kona3-section-menu')
-      const v = menu ? menu.getAttribute(kind === 'save' ? 'data-save-label' : 'data-cancel-label') : ''
-      return v || (kind === 'save' ? 'Save' : 'Cancel')
+      const v = menu ? menu.getAttribute(attrNames[kind]) : ''
+      return v || defaultLabels[kind]
+    }
+
+    // keep the mode on across reloads (per page, per tab)
+    const storageKey = 'kona3-secedit:' + (editForm.action || '')
+    function persistGet() {
+      try {
+        return sessionStorage.getItem(storageKey) === '1'
+      } catch (e) {
+        return false
+      }
+    }
+    function persistSet(on) {
+      try {
+        if (on) {
+          sessionStorage.setItem(storageKey, '1')
+        } else {
+          sessionStorage.removeItem(storageKey)
+        }
+      } catch (e) { /* storage unavailable: the mode just ends on reload */ }
     }
 
     function getToken() {
@@ -88,12 +115,16 @@
 
     // ---- start mode ----
     function startMode() {
+      if (active || starting) { return }
+      starting = true
       const url = editForm.action + (editForm.action.indexOf('?') >= 0 ? '&' : '?') +
         'i_mode=ajax&q=section_list&edit_token=' + encodeURIComponent(getToken())
       fetch(url, { credentials: 'same-origin' })
         .then(function (r) { return r.json() })
         .then(function (msg) {
+          starting = false
           if (!msg || msg.result !== 'ok') {
+            persistSet(false)
             showNotice((msg && msg.message) || 'Could not start the section edit.')
             return
           }
@@ -118,6 +149,7 @@
             }
           })
           if (secs.length > 0 && pairs.length === 0) {
+            persistSet(false)
             showNotice('Section edit is not available for this page (the headings could not be matched).')
             return
           }
@@ -125,10 +157,39 @@
           allSections = msg.sections
           pageHash = msg.page_hash || ''
           active = true
+          addModebar()
           if (pre) { addPreambleButton(pre) }
           pairs.forEach(function (p) { addButton(p[0], p[1], false) })
         })
-        .catch(function () { showNotice('Could not start the section edit.') })
+        .catch(function () {
+          starting = false
+          persistSet(false)
+          showNotice('Could not start the section edit.')
+        })
+    }
+
+    function addModebar() {
+      const bar = document.createElement('div')
+      bar.className = 'kona3-secedit-modebar'
+      const label = document.createElement('span')
+      label.className = 'kona3-secedit-modelabel'
+      label.textContent = menuSpanLabel('section')
+      const off = document.createElement('button')
+      off.type = 'button'
+      off.className = 'pure-button kona3-secedit-off'
+      off.textContent = menuSpanLabel('off')
+      off.addEventListener('click', function () {
+        persistSet(false)
+        location.reload()
+      })
+      bar.appendChild(label)
+      bar.appendChild(off)
+      const login = main.querySelector('.kona3_login_bar')
+      if (login && login.parentNode === main) {
+        main.insertBefore(bar, login.nextSibling)
+      } else {
+        main.insertBefore(bar, main.firstChild)
+      }
     }
 
     function makeButton(onclick) {
@@ -148,8 +209,11 @@
       const bar = document.createElement('div')
       bar.className = 'kona3-secedit-toolbar'
       bar.appendChild(makeButton(function () { openEditor(sec, true) }))
+      const modebar = main.querySelector('.kona3-secedit-modebar')
       const login = main.querySelector('.kona3_login_bar')
-      if (login && login.parentNode === main) {
+      if (modebar && modebar.parentNode === main) {
+        main.insertBefore(bar, modebar.nextSibling)
+      } else if (login && login.parentNode === main) {
         main.insertBefore(bar, login.nextSibling)
       } else {
         main.insertBefore(bar, main.firstChild)
@@ -230,6 +294,7 @@
         postForm(params)
           .then(function (res) {
             if (res && res.result === 'ok') {
+              persistSet(true)
               location.reload()
               return
             }
@@ -242,6 +307,9 @@
           })
       })
     }
+
+    // restore the mode after a reload (e.g. after saving a section)
+    if (persistGet()) { startMode() }
   }
 
   if (document.readyState === 'loading') {

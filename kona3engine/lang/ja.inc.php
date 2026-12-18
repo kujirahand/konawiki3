@@ -6,6 +6,7 @@ $lang_data = [
     'New' => '📖 新規',
     'Edit' => '📝 編集',
     'Section Edit' => 'セクション編集',
+    'Section Edit Off' => 'セクション編集を終了',
     'Email Logs' => '💌 送信ログ',
     'Users List' => '🙆‍♂️ 一覧',
     'Login' => '🏠 ログイン',

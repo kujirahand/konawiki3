@@ -5,6 +5,7 @@ global $lang_data;
 $lang_data = [
     'New' => 'New',
     'Edit' => 'Edit',
+    'Section Edit Off' => 'Section Edit Off',
     'Login' => 'Login',
     'Logout' => 'Logout',
     'My Page' => 'My Page',
