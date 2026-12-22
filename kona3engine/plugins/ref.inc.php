@@ -219,34 +219,65 @@ function kona3plugins_ref_zoom_head() {
 .kona3-image-zoom { cursor: zoom-in; }
 #kona3-image-zoom-overlay {
     position: fixed; inset: 0; z-index: 10000;
-    background: rgba(0, 0, 0, 0.85);
+    background: rgba(40, 40, 48, 0.78);
     display: flex; align-items: center; justify-content: center;
+    animation: kona3-zoom-fade 0.2s ease-out;
 }
-#kona3-image-zoom-overlay img {
-    max-width: 96vw; max-height: 90vh; object-fit: contain;
-    background: #fff; cursor: zoom-out;
+#kona3-image-zoom-overlay .kona3-zoom-card {
+    display: flex; flex-direction: column; gap: 10px;
+    box-sizing: border-box; padding: 14px 16px;
+    max-width: 92vw; max-height: 92vh;
+    background: #fff; color: #222; border-radius: 18px;
+    box-shadow: 0 12px 40px rgba(0, 0, 0, 0.35);
+    animation: kona3-zoom-pop 0.2s ease-out;
 }
-#kona3-image-zoom-overlay .kona3-zoom-buttons {
-    position: absolute; top: 0.6em; right: 0.8em; display: flex; gap: 0.5em;
+@keyframes kona3-zoom-fade { from { opacity: 0; } to { opacity: 1; } }
+@keyframes kona3-zoom-pop {
+    from { opacity: 0; transform: scale(0.96); }
+    to { opacity: 1; transform: scale(1); }
 }
-#kona3-image-zoom-overlay .kona3-zoom-buttons a {
-    font-size: 1em; padding: 0.4em 0.9em; cursor: pointer;
-    color: #fff; background: rgba(255, 255, 255, 0.2);
-    border: 1px solid rgba(255, 255, 255, 0.6); border-radius: 4px;
+@media (prefers-reduced-motion: reduce) {
+    #kona3-image-zoom-overlay, #kona3-image-zoom-overlay .kona3-zoom-card { animation: none; }
+}
+#kona3-image-zoom-overlay .kona3-zoom-header,
+#kona3-image-zoom-overlay .kona3-zoom-footer {
+    display: flex; align-items: center; gap: 10px; flex: 0 0 auto;
+}
+#kona3-image-zoom-overlay .kona3-zoom-title {
+    flex: 1 1 auto; min-width: 0; font-size: 0.95em; font-weight: bold; color: #222;
+    white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
+}
+#kona3-image-zoom-overlay .kona3-zoom-body {
+    flex: 1 1 auto; min-height: 0; display: flex; align-items: center; justify-content: center;
+}
+#kona3-image-zoom-overlay .kona3-zoom-body img {
+    max-width: 100%; max-height: 70vh; min-height: 0;
+    object-fit: contain; border-radius: 10px;
+}
+#kona3-image-zoom-overlay .kona3-zoom-caption {
+    flex: 1 1 auto; min-width: 0; font-size: 0.9em; color: #444;
+    overflow: hidden; text-overflow: ellipsis;
+}
+#kona3-image-zoom-overlay .kona3-zoom-actions {
+    margin-left: auto; display: flex; gap: 0.5em; flex: 0 0 auto;
+}
+#kona3-image-zoom-overlay .kona3-zoom-actions a,
+#kona3-image-zoom-overlay .kona3-zoom-actions button.kona3-zoom-text {
+    font-size: 0.9em; padding: 0.4em 0.9em; cursor: pointer; color: #222;
+    background: #f1f1f4; border: 1px solid #ccc; border-radius: 8px;
     text-decoration: none; font-family: inherit;
 }
-#kona3-image-zoom-overlay .kona3-zoom-buttons a:hover {
-    background: rgba(255, 255, 255, 0.4);
+#kona3-image-zoom-overlay .kona3-zoom-actions a:hover,
+#kona3-image-zoom-overlay .kona3-zoom-actions button.kona3-zoom-text:hover {
+    background: #e2e2e8;
 }
-#kona3-image-zoom-overlay .kona3-zoom-buttons .kona3-zoom-close {
-    display: flex; align-items: center; justify-content: center;
+#kona3-image-zoom-overlay .kona3-zoom-close {
+    flex: 0 0 auto; display: flex; align-items: center; justify-content: center;
     width: 2em; height: 2em; padding: 0; box-sizing: border-box;
-    cursor: pointer; color: #fff; background: rgba(255, 255, 255, 0.2);
-    border: 1px solid rgba(255, 255, 255, 0.6); border-radius: 50%;
+    cursor: pointer; color: #222; background: #f1f1f4;
+    border: 1px solid #ccc; border-radius: 50%;
 }
-#kona3-image-zoom-overlay .kona3-zoom-close:hover {
-    background: rgba(255, 255, 255, 0.4);
-}
+#kona3-image-zoom-overlay .kona3-zoom-close:hover { background: #e2e2e8; }
 #kona3-image-zoom-overlay .kona3-zoom-close svg {
     width: 1em; height: 1em; stroke: currentColor;
 }
@@ -254,46 +285,132 @@ function kona3plugins_ref_zoom_head() {
 <script>
 (() => {
     let overlay = null;
-    const close = () => {
-        if (overlay) { overlay.remove(); overlay = null; }
+    let prevOverflow = '';
+    let zoomHistoryActive = false; // 自分が積んだ履歴が未消費
+    let closingViaHistory = false; // history.back() 実行済みで popstate 待ち
+    let fallbackTimer = null;
+    const closeOverlay = () => {
+        if (fallbackTimer) { clearTimeout(fallbackTimer); fallbackTimer = null; }
+        if (overlay) {
+            overlay.remove(); overlay = null;
+            document.body.style.overflow = prevOverflow;
+        }
         document.removeEventListener('keydown', onKey);
+        zoomHistoryActive = false;
+        closingViaHistory = false;
     };
-    const onKey = (e) => { if (e.key === 'Escape') { close(); } };
-    const open = (src) => {
-        close();
-        overlay = document.createElement('div');
-        overlay.id = 'kona3-image-zoom-overlay';
-        const img = document.createElement('img');
-        img.src = src;
-        const buttons = document.createElement('div');
-        buttons.className = 'kona3-zoom-buttons';
-        const dl = document.createElement('a');
-        dl.href = src;
-        dl.download = '';
-        dl.target = '_blank';
-        dl.rel = 'noopener';
-        dl.textContent = __LABEL_DOWNLOAD__;
+    // UI操作で閉じる入口。履歴を積んでいれば history.back() で消費し、popstate 側で閉じる
+    const closeFromUI = () => {
+        if (!overlay) { return; }
+        if (!zoomHistoryActive) { closeOverlay(); return; }
+        if (closingViaHistory) { return; }
+        closingViaHistory = true;
+        try { history.back(); } catch (e) { closeOverlay(); return; }
+        // popstate が来ない環境への保険
+        fallbackTimer = setTimeout(closeOverlay, 500);
+    };
+    const onKey = (e) => { if (e.key === 'Escape') { closeFromUI(); } };
+    window.addEventListener('popstate', () => {
+        if (overlay) { closeOverlay(); }
+    });
+    const fileName = (src) => {
+        let name = src.split('#')[0].split('?')[0].split('/').pop() || src;
+        try { name = decodeURIComponent(name); } catch (e) { /* そのまま */ }
+        return name;
+    };
+    const findCaption = (a) => {
+        let n = a.parentElement;
+        for (let i = 0; i < 4 && n; i++, n = n.parentElement) {
+            if (n.querySelectorAll('a.kona3-image-zoom').length > 1) { return ''; }
+            const m = n.querySelector('.memo');
+            if (m) { return (m.textContent || '').trim(); }
+        }
+        return '';
+    };
+    const mkClose = () => {
         const cl = document.createElement('button');
         cl.type = 'button';
         cl.className = 'kona3-zoom-close';
         cl.setAttribute('aria-label', __LABEL_CLOSE__);
         cl.title = __LABEL_CLOSE__;
         cl.innerHTML = '<svg viewBox="0 0 20 20" fill="none" stroke-width="2" stroke-linecap="round"><line x1="4" y1="4" x2="16" y2="16"/><line x1="16" y1="4" x2="4" y2="16"/></svg>';
-        cl.addEventListener('click', close);
-        buttons.append(dl, cl);
-        overlay.append(img, buttons);
+        cl.addEventListener('click', closeFromUI);
+        return cl;
+    };
+    const open = (src, caption) => {
+        if (overlay) { return; }
+        overlay = document.createElement('div');
+        overlay.id = 'kona3-image-zoom-overlay';
+        const card = document.createElement('div');
+        card.className = 'kona3-zoom-card';
+        const header = document.createElement('div');
+        header.className = 'kona3-zoom-header';
+        const title = document.createElement('div');
+        title.className = 'kona3-zoom-title';
+        title.textContent = fileName(src);
+        header.append(title, mkClose());
+        const body = document.createElement('div');
+        body.className = 'kona3-zoom-body';
+        const img = document.createElement('img');
+        img.src = src;
+        body.appendChild(img);
+        const footer = document.createElement('div');
+        footer.className = 'kona3-zoom-footer';
+        if (caption) {
+            const cap = document.createElement('div');
+            cap.className = 'kona3-zoom-caption';
+            cap.textContent = caption;
+            footer.appendChild(cap);
+        }
+        const actions = document.createElement('div');
+        actions.className = 'kona3-zoom-actions';
+        const dl = document.createElement('a');
+        dl.href = src;
+        dl.download = '';
+        dl.target = '_blank';
+        dl.rel = 'noopener';
+        dl.textContent = __LABEL_DOWNLOAD__;
+        const cl2 = document.createElement('button');
+        cl2.type = 'button';
+        cl2.className = 'kona3-zoom-text';
+        cl2.textContent = __LABEL_CLOSE__;
+        cl2.addEventListener('click', closeFromUI);
+        actions.append(dl, cl2);
+        footer.appendChild(actions);
+        card.append(header, body, footer);
+        overlay.appendChild(card);
+        // 背景クリックで閉じる(カード内は閉じない)
         overlay.addEventListener('click', (e) => {
-            if (e.target === overlay || e.target === img) { close(); }
+            if (e.target === overlay) { closeFromUI(); }
         });
+        // 下スワイプで閉じる
+        let sx = 0, sy = 0;
+        card.addEventListener('touchstart', (e) => {
+            sx = e.touches[0].clientX; sy = e.touches[0].clientY;
+        }, { passive: true });
+        card.addEventListener('touchend', (e) => {
+            const t = e.changedTouches[0];
+            const dx = t.clientX - sx, dy = t.clientY - sy;
+            if (dy >= 80 && Math.abs(dy) > Math.abs(dx)) { closeFromUI(); }
+        }, { passive: true });
+        prevOverflow = document.body.style.overflow;
+        document.body.style.overflow = 'hidden';
         document.body.appendChild(overlay);
         document.addEventListener('keydown', onKey);
+        // 戻るボタンで閉じられるよう履歴を1つ積む
+        try {
+            history.pushState({ kona3ImageZoom: true }, '', location.href);
+            zoomHistoryActive = true;
+        } catch (e) {
+            zoomHistoryActive = false;
+        }
     };
     document.addEventListener('click', (e) => {
         const a = e.target.closest && e.target.closest('a.kona3-image-zoom');
         if (!a) { return; }
         if (e.ctrlKey || e.metaKey || e.shiftKey || e.button !== 0) { return; }
         e.preventDefault();
-        open(a.href);
+        open(a.href, findCaption(a));
     });
 })();
 </script>
