@@ -252,11 +252,13 @@ function kona3plugins_ref_zoom_head() {
 }
 #kona3-image-zoom-overlay .kona3-zoom-body img {
     max-width: 100%; max-height: 70vh; min-height: 0;
+    /* カードが max-height で縮んだ場合は、画像領域の高さにも連動させる */
+    max-height: min(70vh, 100%);
     object-fit: contain; border-radius: 10px;
 }
 #kona3-image-zoom-overlay .kona3-zoom-caption {
     flex: 1 1 auto; min-width: 0; font-size: 0.9em; color: #444;
-    overflow: hidden; text-overflow: ellipsis;
+    white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
 }
 #kona3-image-zoom-overlay .kona3-zoom-actions {
     margin-left: auto; display: flex; gap: 0.5em; flex: 0 0 auto;
@@ -285,6 +287,7 @@ function kona3plugins_ref_zoom_head() {
 <script>
 (() => {
     let overlay = null;
+    let lastTrigger = null; // 開くきっかけになったリンク。閉じたらフォーカスを戻す
     let prevOverflow = '';
     let zoomHistoryActive = false; // 自分が積んだ履歴が未消費
     let closingViaHistory = false; // history.back() 実行済みで popstate 待ち
@@ -294,6 +297,10 @@ function kona3plugins_ref_zoom_head() {
         if (overlay) {
             overlay.remove(); overlay = null;
             document.body.style.overflow = prevOverflow;
+            if (lastTrigger && document.contains(lastTrigger)) {
+                try { lastTrigger.focus({ preventScroll: true }); } catch (e) { /* 戻せなくてもよい */ }
+            }
+            lastTrigger = null;
         }
         document.removeEventListener('keydown', onKey);
         zoomHistoryActive = false;
@@ -314,16 +321,42 @@ function kona3plugins_ref_zoom_head() {
         if (overlay) { closeOverlay(); }
     });
     const fileName = (src) => {
-        let name = src.split('#')[0].split('?')[0].split('/').pop() || src;
-        try { name = decodeURIComponent(name); } catch (e) { /* そのまま */ }
-        return name;
+        let name = '';
+        let decoded = false; // searchParams 経由の値はデコード済みなので二重デコードしない
+        try {
+            const u = new URL(src, location.href);
+            const f = u.searchParams.get('f');
+            if (f) {
+                name = f;
+                decoded = true;
+            } else {
+                // index.php?dir/photo.jpg&data のようにクエリのキー自体が
+                // ファイルパスの形式になっている場合も拾う
+                for (const k of u.searchParams.keys()) {
+                    if (k.indexOf('/') >= 0 || /\.(jpe?g|png|gif|ico|svg|webp)$/i.test(k)) { name = k; decoded = true; break; }
+                }
+                if (!name) { name = u.pathname; }
+            }
+        } catch (e) {
+            name = src.split('#')[0].split('?')[0];
+        }
+        name = name.split('/').pop() || name;
+        if (!decoded) {
+            try { name = decodeURIComponent(name); } catch (e) { /* そのまま */ }
+        }
+        return name || src;
     };
     const findCaption = (a) => {
+        // プラグイン出力の構造 (外側divの直下に .memo がある) に限定して拾い、
+        // 祖先の内側にある無関係な .memo を誤って拾わないようにする
         let n = a.parentElement;
         for (let i = 0; i < 4 && n; i++, n = n.parentElement) {
             if (n.querySelectorAll('a.kona3-image-zoom').length > 1) { return ''; }
-            const m = n.querySelector('.memo');
-            if (m) { return (m.textContent || '').trim(); }
+            for (const c of n.children) {
+                if (c.classList && c.classList.contains('memo')) {
+                    return (c.textContent || '').trim();
+                }
+            }
         }
         return '';
     };
@@ -337,8 +370,9 @@ function kona3plugins_ref_zoom_head() {
         cl.addEventListener('click', closeFromUI);
         return cl;
     };
-    const open = (src, caption) => {
+    const open = (src, caption, trigger) => {
         if (overlay) { return; }
+        lastTrigger = trigger || null;
         overlay = document.createElement('div');
         overlay.id = 'kona3-image-zoom-overlay';
         const card = document.createElement('div');
@@ -348,7 +382,8 @@ function kona3plugins_ref_zoom_head() {
         const title = document.createElement('div');
         title.className = 'kona3-zoom-title';
         title.textContent = fileName(src);
-        header.append(title, mkClose());
+        const closeBtn = mkClose();
+        header.append(title, closeBtn);
         const body = document.createElement('div');
         body.className = 'kona3-zoom-body';
         const img = document.createElement('img');
@@ -397,6 +432,8 @@ function kona3plugins_ref_zoom_head() {
         document.body.style.overflow = 'hidden';
         document.body.appendChild(overlay);
         document.addEventListener('keydown', onKey);
+        // キーボード操作でも閉じられるよう、開いたら閉じるボタンへフォーカスする
+        try { closeBtn.focus({ preventScroll: true }); } catch (e) { closeBtn.focus(); }
         // 戻るボタンで閉じられるよう履歴を1つ積む
         try {
             history.pushState({ kona3ImageZoom: true }, '', location.href);
@@ -410,7 +447,7 @@ function kona3plugins_ref_zoom_head() {
         if (!a) { return; }
         if (e.ctrlKey || e.metaKey || e.shiftKey || e.button !== 0) { return; }
         e.preventDefault();
-        open(a.href, findCaption(a));
+        open(a.href, findCaption(a), a);
     });
 })();
 </script>
