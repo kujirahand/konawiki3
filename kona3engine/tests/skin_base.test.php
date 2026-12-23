@@ -16,7 +16,7 @@ test_eq(__LINE__, count($urls), 1, "def: only one skin css");
 test_eq(__LINE__, $urls[0], 'index.php?kona3.css&skin', "def: own kona3.css");
 
 // 2. 派生スキンは def のCSS → 自分のCSSの順
-foreach (['aqua', 'nako3', 'single'] as $skin) {
+foreach (['aqua', 'nako3', 'single', 'modern', 'hobby', 'calm', 'sf', 'paper'] as $skin) {
     $kona3conf['skin'] = $skin;
     $urls = kona3getSkinCSSURLs();
     test_eq(__LINE__, count($urls), 2, "$skin: def css + own css");
@@ -44,7 +44,7 @@ test_assert(__LINE__, isset($assets['_kona3/skin/def/kona3.css']), "static asset
 test_assert(__LINE__, isset($assets['_kona3/skin/aqua/kona3.css']), "static assets: aqua css is collected");
 
 // 6. 派生スキンのCSSは、def のトークン(--k3-)を上書きする形で書かれていること
-foreach (['aqua', 'nako3', 'single'] as $skin) {
+foreach (['aqua', 'nako3', 'single', 'modern', 'hobby', 'calm', 'sf', 'paper'] as $skin) {
     $css = file_get_contents(KONA3_DIR_SKIN . "/$skin/kona3.css");
     test_assert(__LINE__, strpos($css, '--k3-color-accent') !== false, "$skin: overrides --k3-color-accent");
     // 印刷時はライトの配色に戻るよう、ダーク用の変数は @media screen の中で定義する
@@ -66,7 +66,7 @@ function skin_base_rootVars($css)
 }
 $def_css = preg_replace('#/\*.*?\*/#s', '', file_get_contents(KONA3_DIR_SKIN . '/def/kona3.css'));
 $def_vars = skin_base_rootVars($def_css);
-foreach (['aqua', 'nako3', 'single'] as $skin) {
+foreach (['aqua', 'nako3', 'single', 'modern', 'hobby', 'calm', 'sf', 'paper'] as $skin) {
     $css = preg_replace('#/\*.*?\*/#s', '', file_get_contents(KONA3_DIR_SKIN . "/$skin/kona3.css"));
     test_eq(__LINE__, substr_count($css, '{'), substr_count($css, '}'), "$skin: braces are balanced");
     $own_vars = skin_base_rootVars($css);

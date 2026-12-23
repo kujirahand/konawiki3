@@ -1,0 +1,144 @@
+/**
+ * KonaWiki3 Skin: hobby
+ * 趣味のサイト向けの、温かく親しみやすいデザイン
+ * (クリーム色の背景・オレンジのアクセント・茶系の見出し・丸みのある装飾)
+ *
+ * def スキン(skin/def/kona3.css)を土台に読み込み、その上に重ねる。
+ * 余白・表・印刷・ダークモードの仕組みは def に任せ、ここでは
+ * 変数(--k3-*)の上書きと、hobby 固有の装飾だけを書く。
+ */
+
+/* ==========================================
+   Design tokens
+   ========================================== */
+:root {
+  --k3-color-text: #4a3b30;
+  --k3-color-text-muted: #85705f;
+  --k3-color-heading: #6b3f1d;
+  --k3-color-bg: #fffaf2;
+  --k3-color-bg-subtle: #fff3e2;
+  --k3-color-border: #f2e2cc;
+  --k3-color-border-strong: #e6c9a3;
+  /* リンク文字として読めるよう、#e07b39 を少し濃くした色をアクセントにする。
+     明るいオレンジ(#e07b39)は見出しのバーなどの装飾に使う */
+  --k3-color-accent: #b4541a;
+  --k3-color-accent-hover: #8f3f10;
+  --k3-color-on-accent: #ffffff;
+  --k3-color-summary: #10b981;
+  --k3-color-accent-subtle: #ffead6;
+  --k3-radius: 12px;
+  /* hobby 固有 */
+  --hobby-header-bg: #fff1dd;
+  --hobby-header-line: #e07b39;
+  --hobby-h1-bg: #ffe8cf;
+  --hobby-h2-bar: #e07b39;
+  --hobby-h3-line: #e6b98c;
+  --hobby-mark1: rgba(255, 230, 0, 0.5);
+  --hobby-mark2: rgba(255, 128, 171, 0.4);
+}
+
+/* ダークテーマ(夜の部屋のランプのイメージ)。印刷時はライトに戻すため @media screen に限定 */
+@media screen {
+body.dark-theme {
+  --k3-color-text: #f1e6da;
+  --k3-color-text-muted: #bba895;
+  --k3-color-heading: #ffd2a8;
+  --k3-color-bg: #1f1813;
+  --k3-color-bg-subtle: #2a2019;
+  --k3-color-border: #3d2f24;
+  --k3-color-border-strong: #6b5340;
+  --k3-color-accent: #f5a35f;
+  --k3-color-accent-subtle: #3d2a1a;
+  --k3-color-accent-hover: #ffc48f;
+  --k3-color-on-accent: #1f1813;
+  --k3-color-summary: #34d399;
+  --hobby-header-bg: #2a2019;
+  --hobby-header-line: #e07b39;
+  --hobby-h1-bg: #3a2a1c;
+  --hobby-h2-bar: #e07b39;
+  --hobby-h3-line: #7a5a3c;
+  --hobby-mark1: rgba(255, 230, 0, 0.28);
+  --hobby-mark2: rgba(255, 128, 171, 0.3);
+}
+}
+
+/* ==========================================
+   Header
+   ========================================== */
+#kona3_layout_header {
+  background-color: var(--hobby-header-bg);
+  border-bottom: 3px dotted var(--hobby-header-line);
+}
+
+/* ==========================================
+   Headings
+   ========================================== */
+/* h1 は角丸の淡い帯 */
+#kona3_main h1 {
+  background-color: var(--hobby-h1-bg);
+  border-bottom: none;
+  border-radius: var(--k3-radius);
+  padding: var(--k3-space-2) var(--k3-space-3);
+}
+#kona3_main h2 {
+  border-left: 6px solid var(--hobby-h2-bar);
+  border-radius: 3px;
+  padding-left: var(--k3-space-3);
+}
+#kona3_main h3 {
+  border-bottom: 2px dotted var(--hobby-h3-line);
+}
+
+/* ==========================================
+   Inline
+   ========================================== */
+/* 蛍光マーカー風 (strong1: 黄色 / strong2: ピンク) */
+strong.strong1 {
+  background: linear-gradient(transparent 55%, var(--hobby-mark1) 55%);
+}
+strong.strong2 {
+  background: linear-gradient(transparent 55%, var(--hobby-mark2) 55%);
+}
+
+/* ==========================================
+   Dark mode
+   darkmode.css・def とも変数化されたため(#294)、同じセレクタで
+   後から読み込むだけで上書きできる(!important は不要)
+   ========================================== */
+body.dark-theme #kona3_layout_header {
+  background-color: var(--hobby-header-bg);
+  border-bottom: 3px dotted var(--hobby-header-line);
+}
+body.dark-theme #kona3_main h1 {
+  background-color: var(--hobby-h1-bg);
+  border-bottom: none;
+}
+body.dark-theme #kona3_main h2 {
+  border-left: 6px solid var(--hobby-h2-bar);
+}
+body.dark-theme #kona3_main h3 {
+  border-bottom: 2px dotted var(--hobby-h3-line);
+}
+body.dark-theme strong.strong1 {
+  background: linear-gradient(transparent 55%, var(--hobby-mark1) 55%);
+  color: inherit;
+}
+body.dark-theme strong.strong2 {
+  background: linear-gradient(transparent 55%, var(--hobby-mark2) 55%);
+  color: inherit;
+}
+
+/* ==========================================
+   Print
+   ========================================== */
+@media print {
+  #kona3_layout_header,
+  #kona3_main h1 {
+    background-color: transparent;
+  }
+  /* ダーク用のルール(画面用)が印刷にも効くため、同じセレクタで後から戻す */
+  body.dark-theme #kona3_layout_header,
+  body.dark-theme #kona3_main h1 {
+    background-color: transparent;
+  }
+}

@@ -41,7 +41,7 @@ preg_match_all('#var\(\s*(--k3d-[a-z0-9\-]+)#', $css_nc, $m);
 foreach (array_unique($m[1]) as $name) {
     test_assert(__LINE__, in_array($name, $k3d_defined), "darkmode.css: used variable $name is defined");
 }
-foreach (['def', 'aqua', 'nako3', 'single'] as $skin) {
+foreach (['def', 'aqua', 'nako3', 'single', 'modern', 'hobby', 'calm', 'sf', 'paper'] as $skin) {
     $skin_css = preg_replace('#/\*.*?\*/#s', '', file_get_contents(KONA3_DIR_SKIN . "/$skin/kona3.css"));
     // スキンが再定義する --k3d-* は、darkmode.css に実在する変数であること(タイポ検出)
     preg_match_all('#(--k3d-[a-z0-9\-]+)\s*:#', $skin_css, $m);

@@ -1,0 +1,132 @@
+/**
+ * KonaWiki3 Skin: modern
+ * 一般的なWebサイト向けの、汎用で現代的なビジネス/コーポレート風デザイン
+ * (白背景・スレートグレーの文字・ロイヤルブルーのアクセント)
+ *
+ * def スキン(skin/def/kona3.css)を土台に読み込み、その上に重ねる。
+ * 余白・表・印刷・ダークモードの仕組みは def に任せ、ここでは
+ * 変数(--k3-*)の上書きと、modern 固有の装飾だけを書く。
+ */
+
+/* ==========================================
+   Design tokens
+   ========================================== */
+:root {
+  --k3-color-text: #334155;
+  --k3-color-text-muted: #64748b;
+  --k3-color-heading: #0f172a;
+  --k3-color-bg: #ffffff;
+  --k3-color-bg-subtle: #f8fafc;
+  --k3-color-border: #e2e8f0;
+  --k3-color-border-strong: #cbd5e1;
+  --k3-color-accent: #2563eb;
+  --k3-color-accent-hover: #1d4ed8;
+  --k3-color-on-accent: #ffffff;
+  --k3-color-summary: #10b981;
+  --k3-color-accent-subtle: #eff6ff;
+  --k3-radius: 8px;
+  /* modern 固有 */
+  --modern-header-band: #2563eb;
+  --modern-h1-bg: #f1f5f9;
+  --modern-h2-bar: #2563eb;
+  --modern-mark1: rgba(250, 204, 21, 0.4);
+  --modern-mark2: rgba(96, 165, 250, 0.35);
+}
+
+/* ダークテーマ。印刷時はライトに戻すため @media screen に限定 */
+@media screen {
+body.dark-theme {
+  --k3-color-text: #e2e8f0;
+  --k3-color-text-muted: #94a3b8;
+  --k3-color-heading: #f8fafc;
+  --k3-color-bg: #0f172a;
+  --k3-color-bg-subtle: #1e293b;
+  --k3-color-border: #334155;
+  --k3-color-border-strong: #475569;
+  --k3-color-accent: #60a5fa;
+  --k3-color-accent-subtle: #172554;
+  --k3-color-accent-hover: #93c5fd;
+  --k3-color-on-accent: #0f172a;
+  --k3-color-summary: #34d399;
+  --modern-header-band: #3b82f6;
+  --modern-h1-bg: #1e293b;
+  --modern-h2-bar: #60a5fa;
+  --modern-mark1: rgba(250, 204, 21, 0.25);
+  --modern-mark2: rgba(96, 165, 250, 0.3);
+}
+}
+
+/* ==========================================
+   Header
+   ========================================== */
+/* ヘッダー下にアクセントの帯を引く */
+#kona3_layout_header {
+  border-bottom: 4px solid var(--modern-header-band);
+}
+#kona3_header_title {
+  letter-spacing: 0.02em;
+}
+
+/* ==========================================
+   Headings
+   ========================================== */
+#kona3_main h1 {
+  background-color: var(--modern-h1-bg);
+  border-bottom: none;
+  border-radius: var(--k3-radius);
+  padding: var(--k3-space-2) var(--k3-space-3);
+}
+#kona3_main h2 {
+  border-left: 5px solid var(--modern-h2-bar);
+  padding-left: var(--k3-space-3);
+}
+#kona3_main h3 {
+  border-bottom: 1px solid var(--k3-color-border);
+}
+
+/* ==========================================
+   Inline
+   ========================================== */
+strong.strong1 {
+  background: linear-gradient(transparent 60%, var(--modern-mark1) 60%);
+}
+strong.strong2 {
+  background: linear-gradient(transparent 60%, var(--modern-mark2) 60%);
+}
+
+/* ==========================================
+   Dark mode
+   darkmode.css・def とも変数化されたため(#294)、同じセレクタで
+   後から読み込むだけで上書きできる(!important は不要)
+   ========================================== */
+body.dark-theme #kona3_layout_header {
+  border-bottom: 4px solid var(--modern-header-band);
+}
+body.dark-theme #kona3_main h1 {
+  background-color: var(--modern-h1-bg);
+  border-bottom: none;
+}
+body.dark-theme #kona3_main h2 {
+  border-left: 5px solid var(--modern-h2-bar);
+}
+body.dark-theme strong.strong1 {
+  background: linear-gradient(transparent 60%, var(--modern-mark1) 60%);
+  color: inherit;
+}
+body.dark-theme strong.strong2 {
+  background: linear-gradient(transparent 60%, var(--modern-mark2) 60%);
+  color: inherit;
+}
+
+/* ==========================================
+   Print
+   ========================================== */
+@media print {
+  #kona3_main h1 {
+    background-color: transparent;
+  }
+  /* ダーク用のルール(画面用)が印刷にも効くため、同じセレクタで後から戻す */
+  body.dark-theme #kona3_main h1 {
+    background-color: transparent;
+  }
+}
