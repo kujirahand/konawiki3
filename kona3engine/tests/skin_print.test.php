@@ -41,7 +41,7 @@ function skin_print_bgSelectors($css, $requireImportant)
     return $res;
 }
 
-foreach (['def', 'aqua', 'nako3', 'single'] as $skin) {
+foreach (['def', 'aqua', 'nako3', 'single', 'modern', 'hobby', 'calm', 'sf', 'paper'] as $skin) {
     $css = preg_replace('#/\*.*?\*/#s', '', file_get_contents(KONA3_DIR_SKIN . "/$skin/kona3.css"));
     if ($skin !== 'def') {
         // 派生スキンは def の上に重なるので、def のダーク用ルールも対象にする

@@ -1,0 +1,135 @@
+/**
+ * KonaWiki3 Skin: paper
+ * 読み物・ブログ向けの、紙に印刷した本のようなデザイン
+ * (生成りの紙色の背景・墨色の文字・エンジ/焦茶のアクセント・明朝体・ゆったりした行間)
+ *
+ * def スキン(skin/def/kona3.css)を土台に読み込み、その上に重ねる。
+ * 余白・表・印刷・ダークモードの仕組みは def に任せ、ここでは
+ * 変数(--k3-*)の上書きと、paper 固有の装飾だけを書く。
+ */
+
+/* ==========================================
+   Design tokens
+   ========================================== */
+:root {
+  --k3-color-text: #2b2723;
+  --k3-color-text-muted: #6b6259;
+  --k3-color-heading: #1f1b17;
+  --k3-color-bg: #f7f3ea;
+  --k3-color-bg-subtle: #efe9dc;
+  --k3-color-border: #e2d9c7;
+  --k3-color-border-strong: #c9bba0;
+  --k3-color-accent: #8a3324;
+  --k3-color-accent-hover: #6b2419;
+  --k3-color-on-accent: #ffffff;
+  --k3-color-summary: #10b981;
+  --k3-color-accent-subtle: #f1e2da;
+  /* 変数名は --k3-font-sans のままだが、本文の書体として明朝体を指定する */
+  --k3-font-sans: "Hiragino Mincho ProN", "Yu Mincho", "YuMincho", "Noto Serif JP", serif;
+  --k3-line-height-body: 1.95;
+  /* paper 固有 */
+  --paper-header-bg: #f2ecdf;
+  --paper-h1-rule: #8a3324;
+  --paper-h2-bar: #8a3324;
+  --paper-h3-line: #c9bba0;
+  --paper-mark1: rgba(214, 170, 60, 0.35);
+  --paper-mark2: rgba(196, 98, 80, 0.25);
+}
+
+/* ダークテーマ(夜の読書イメージ)。印刷時はライトに戻すため @media screen に限定 */
+@media screen {
+body.dark-theme {
+  --k3-color-text: #e8e0d2;
+  --k3-color-text-muted: #a99f90;
+  --k3-color-heading: #f3ecdf;
+  --k3-color-bg: #1c1a17;
+  --k3-color-bg-subtle: #26231f;
+  --k3-color-border: #38332c;
+  --k3-color-border-strong: #5c5347;
+  --k3-color-accent: #e0937f;
+  --k3-color-accent-subtle: #3a2621;
+  --k3-color-accent-hover: #f0b5a5;
+  --k3-color-on-accent: #1c1a17;
+  --k3-color-summary: #34d399;
+  --paper-header-bg: #221f1b;
+  --paper-h1-rule: #e0937f;
+  --paper-h2-bar: #c86a55;
+  --paper-h3-line: #5c5347;
+  --paper-mark1: rgba(214, 170, 60, 0.25);
+  --paper-mark2: rgba(224, 147, 127, 0.25);
+}
+}
+
+/* ==========================================
+   Header
+   ========================================== */
+#kona3_layout_header {
+  background-color: var(--paper-header-bg);
+}
+#kona3_header_title {
+  font-weight: 600;
+  letter-spacing: 0.08em;
+}
+
+/* ==========================================
+   Headings
+   ========================================== */
+#kona3_main h1 {
+  border-bottom: 3px double var(--paper-h1-rule);
+}
+#kona3_main h2 {
+  border-left: 4px solid var(--paper-h2-bar);
+  padding-left: var(--k3-space-3);
+}
+#kona3_main h3 {
+  border-bottom: 1px solid var(--paper-h3-line);
+}
+
+/* ==========================================
+   Inline
+   ========================================== */
+strong.strong1 {
+  background: linear-gradient(transparent 60%, var(--paper-mark1) 60%);
+}
+strong.strong2 {
+  background: linear-gradient(transparent 60%, var(--paper-mark2) 60%);
+}
+
+/* ==========================================
+   Dark mode
+   darkmode.css・def とも変数化されたため(#294)、同じセレクタで
+   後から読み込むだけで上書きできる(!important は不要)
+   ========================================== */
+body.dark-theme #kona3_layout_header {
+  background-color: var(--paper-header-bg);
+}
+body.dark-theme #kona3_main h1 {
+  border-bottom: 3px double var(--paper-h1-rule);
+}
+body.dark-theme #kona3_main h2 {
+  border-left: 4px solid var(--paper-h2-bar);
+}
+body.dark-theme #kona3_main h3 {
+  border-bottom: 1px solid var(--paper-h3-line);
+}
+body.dark-theme strong.strong1 {
+  background: linear-gradient(transparent 60%, var(--paper-mark1) 60%);
+  color: inherit;
+}
+body.dark-theme strong.strong2 {
+  background: linear-gradient(transparent 60%, var(--paper-mark2) 60%);
+  color: inherit;
+}
+
+/* ==========================================
+   Print
+   ========================================== */
+@media print {
+  #kona3_layout_header {
+    background-color: transparent;
+  }
+  /* ダーク用のルール(画面用)が印刷にも効くため、同じセレクタで後から戻す */
+  body.dark-theme #kona3_layout_header {
+    background-color: transparent;
+  }
+}

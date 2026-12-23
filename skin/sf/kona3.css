@@ -1,0 +1,181 @@
+/**
+ * KonaWiki3 Skin: sf
+ * SF風のデザイン
+ * (ライト: 青みがかった白にシアン/ブルー、ダーク: 宇宙色の背景にネオシアンとマゼンタ。
+ *  広めの字間と、h1 の控えめなグローが個性)
+ *
+ * def スキン(skin/def/kona3.css)を土台に読み込み、その上に重ねる。
+ * 余白・表・印刷・ダークモードの仕組みは def に任せ、ここでは
+ * 変数(--k3-*)の上書きと、sf 固有の装飾だけを書く。
+ */
+
+/* ==========================================
+   Design tokens
+   ========================================== */
+:root {
+  --k3-color-text: #1e293b;
+  --k3-color-text-muted: #5b6b82;
+  --k3-color-heading: #0b2545;
+  --k3-color-bg: #f5f9ff;
+  --k3-color-bg-subtle: #eaf2fc;
+  --k3-color-border: #d3e2f3;
+  --k3-color-border-strong: #9fc0e4;
+  --k3-color-accent: #0369a1;
+  --k3-color-accent-hover: #0e7490;
+  --k3-color-on-accent: #ffffff;
+  --k3-color-summary: #10b981;
+  --k3-color-accent-subtle: #e0f2fe;
+  /* sf 固有 */
+  --sf-header-bg: linear-gradient(90deg, #0b2545 0%, #13315c 60%, #0e7490 100%);
+  --sf-header-fg: #e0f7ff;
+  --sf-header-fg-muted: rgba(224, 247, 255, 0.75);
+  --sf-header-line: #22d3ee;
+  --sf-h1-bg: linear-gradient(90deg, #e0f2fe 0%, transparent 100%);
+  --sf-h1-line: #06b6d4;
+  --sf-h1-glow: 0 2px 10px rgba(6, 182, 212, 0.15);
+  --sf-h2-bar: #0891b2;
+  --sf-h3-line: #9fc0e4;
+  --sf-mark1: rgba(34, 211, 238, 0.3);
+  --sf-mark2: rgba(59, 130, 246, 0.25);
+}
+
+/* ダークテーマ(宇宙イメージ)。印刷時はライトに戻すため @media screen に限定 */
+@media screen {
+body.dark-theme {
+  --k3-color-text: #d6e4ff;
+  --k3-color-text-muted: #8ea3c7;
+  --k3-color-heading: #e6f6ff;
+  --k3-color-bg: #050914;
+  --k3-color-bg-subtle: #0b1224;
+  --k3-color-border: #1a2744;
+  --k3-color-border-strong: #2b4a7a;
+  --k3-color-accent: #22d3ee;
+  --k3-color-accent-subtle: #0b2a3a;
+  --k3-color-accent-hover: #67e8f9;
+  --k3-color-on-accent: #050914;
+  --k3-color-summary: #34d399;
+  --sf-header-bg: linear-gradient(90deg, #050914 0%, #0b1430 70%, #1a0b2e 100%);
+  --sf-header-fg: #22d3ee;
+  --sf-header-fg-muted: #a5b4fc;
+  --sf-header-line: #22d3ee;
+  --sf-h1-bg: linear-gradient(90deg, rgba(34, 211, 238, 0.12) 0%, transparent 100%);
+  --sf-h1-line: #22d3ee;
+  --sf-h1-glow: 0 0 12px rgba(34, 211, 238, 0.3);
+  --sf-h2-bar: #e879f9;
+  --sf-h3-line: #2b4a7a;
+  --sf-mark1: rgba(34, 211, 238, 0.28);
+  --sf-mark2: rgba(232, 121, 249, 0.3);
+}
+}
+
+/* ==========================================
+   Header
+   ========================================== */
+#kona3_layout_header {
+  background: var(--sf-header-bg);
+  border-bottom: 2px solid var(--sf-header-line);
+}
+#kona3_header_title {
+  letter-spacing: 0.12em;
+}
+#kona3_header_title a {
+  color: var(--sf-header-fg);
+}
+#kona3_header_title .pagename {
+  color: var(--sf-header-fg-muted);
+}
+
+/* ==========================================
+   Headings
+   ========================================== */
+#kona3_main h1,
+#kona3_main h2,
+#kona3_main h3 {
+  letter-spacing: 0.06em;
+}
+#kona3_main h1 {
+  background: var(--sf-h1-bg);
+  border-bottom: 1px solid var(--sf-h1-line);
+  border-left: 4px solid var(--sf-h1-line);
+  border-radius: 0 var(--k3-radius) var(--k3-radius) 0;
+  box-shadow: var(--sf-h1-glow);
+  padding: var(--k3-space-2) var(--k3-space-3);
+}
+#kona3_main h2 {
+  border-left: 4px solid var(--sf-h2-bar);
+  padding-left: var(--k3-space-3);
+}
+#kona3_main h3 {
+  border-bottom: 1px solid var(--sf-h3-line);
+}
+
+/* ==========================================
+   Inline
+   ========================================== */
+strong.strong1 {
+  background: linear-gradient(transparent 60%, var(--sf-mark1) 60%);
+}
+strong.strong2 {
+  background: linear-gradient(transparent 60%, var(--sf-mark2) 60%);
+}
+
+/* ==========================================
+   Dark mode
+   darkmode.css・def とも変数化されたため(#294)、同じセレクタで
+   後から読み込むだけで上書きできる(!important は不要)
+   ========================================== */
+body.dark-theme #kona3_layout_header {
+  background: var(--sf-header-bg);
+  border-bottom: 2px solid var(--sf-header-line);
+}
+body.dark-theme #kona3_header_title a {
+  color: var(--sf-header-fg);
+}
+body.dark-theme #kona3_header_title .pagename {
+  color: var(--sf-header-fg-muted);
+}
+body.dark-theme #kona3_main h1 {
+  background: var(--sf-h1-bg);
+  border-bottom: 1px solid var(--sf-h1-line);
+  border-left: 4px solid var(--sf-h1-line);
+}
+body.dark-theme #kona3_main h2 {
+  border-left: 4px solid var(--sf-h2-bar);
+}
+body.dark-theme #kona3_main h3 {
+  border-bottom: 1px solid var(--sf-h3-line);
+}
+body.dark-theme strong.strong1 {
+  background: linear-gradient(transparent 60%, var(--sf-mark1) 60%);
+  color: inherit;
+}
+body.dark-theme strong.strong2 {
+  background: linear-gradient(transparent 60%, var(--sf-mark2) 60%);
+  color: inherit;
+}
+
+/* ==========================================
+   Print
+   ========================================== */
+@media print {
+  #kona3_layout_header,
+  #kona3_main h1 {
+    background: none;
+  }
+  #kona3_main h1 {
+    box-shadow: none;
+  }
+  #kona3_header_title a,
+  #kona3_header_title .pagename {
+    color: var(--k3-color-heading);
+  }
+  /* ダーク用のルール(画面用)が印刷にも効くため、同じセレクタで後から戻す */
+  body.dark-theme #kona3_layout_header,
+  body.dark-theme #kona3_main h1 {
+    background: none;
+  }
+  body.dark-theme #kona3_header_title a,
+  body.dark-theme #kona3_header_title .pagename {
+    color: var(--k3-color-heading);
+  }
+}
