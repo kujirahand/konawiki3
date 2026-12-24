@@ -77,7 +77,7 @@ function kona3parseURI($uri)
     if (isset($path_args['action'])) $action = $path_args['action'];
     if ($action == "") $action = "show";
     $status = array_shift($path_args);
-    if (isset($path_args['status'])) $action = $path_args['status'];
+    if (isset($path_args['status'])) $status = $path_args['status'];
 
     // Check invalid page name like /../../..
     $page = str_replace('..', '', $page);
@@ -1485,18 +1485,6 @@ function kona3postDiscordWebhook($page, $msg = '')
         escapeshellarg($message_json)
     );
     @exec($curl_command);
-    /*
-    // PHP code
-    $ch = curl_init();
-    curl_setopt($ch, CURLOPT_URL, $discord_webhook_url);
-    curl_setopt($ch, CURLOPT_POST, true);
-    curl_setopt($ch, CURLOPT_HTTPHEADER, array('Content-Type: application/json; charset=utf-8'));
-    curl_setopt($ch, CURLOPT_RETURNTRANSFER, true);
-    curl_setopt($ch, CURLOPT_SSL_VERIFYPEER, false);
-    curl_setopt($ch, CURLOPT_POSTFIELDS, json_encode($message));
-    $_resp = curl_exec($ch);
-    curl_close($ch);
-    */
 }
 
 function kona3lib_checkSecurity()
