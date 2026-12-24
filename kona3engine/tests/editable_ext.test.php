@@ -109,7 +109,8 @@ test_assert(__LINE__, kona3db_getPageMetaFile('xxxx.php') !== kona3db_getPageMet
 $edit_src = file_get_contents(dirname(__DIR__) . '/action/edit.inc.php');
 test_assert(__LINE__, strpos($edit_src, 'Invalid file extension') === false, 'edit action no longer rejects non-listed extensions');
 test_assert(__LINE__, strpos($edit_src, 'kona3isEditableExt') !== false, 'edit action uses the editable ext list');
-$lib_src = file_get_contents(dirname(__DIR__) . '/kona3lib.inc.php');
+// Git 連携は kona3git.inc.php へ分離された (#428 R4)
+$lib_src = file_get_contents(dirname(__DIR__) . '/kona3git.inc.php');
 test_assert(__LINE__, strpos($lib_src, 'kona3isEditableExt($test_ext)') !== false, 'git hook uses the editable ext list');
 
 // --- 7b. kona3edit_normalizeEditExt() ---
