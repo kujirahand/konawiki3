@@ -6,6 +6,7 @@ include_once dirname(__DIR__) . '/kona3parser.inc.php';
 include_once dirname(__DIR__) . '/kona3ai.inc.php';
 include_once dirname(__DIR__) . '/kona3tags.inc.php';
 require_once dirname(__DIR__) . '/kona3section.inc.php';
+require_once dirname(__DIR__) . '/kona3upload.inc.php';
 
 header('X-Frame-Options: SAMEORIGIN');
 
@@ -1070,13 +1071,13 @@ function kona3edit_upload_ajax($page)
         $ng('Save the page before uploading files.');
         return;
     }
-    $name = kona3edit_upload_sanitize_name(isset($file['name']) ? $file['name'] : '');
+    $name = kona3upload_sanitize_name(isset($file['name']) ? $file['name'] : '');
     if ($name === '') {
         $ng('The file name is empty.');
         return;
     }
     $ext = strtolower(pathinfo($name, PATHINFO_EXTENSION));
-    if ($ext === '' || !kona3edit_upload_is_allowed($ext)) {
+    if ($ext === '' || !kona3upload_is_allowed_ext($ext)) {
         $ng('This file type is not allowed.');
         return;
     }
@@ -1087,13 +1088,13 @@ function kona3edit_upload_ajax($page)
         return;
     }
     // 画像拡張子のときだけ内容を検証する (画像以外は attach と同じ拡張子ベース)。
-    if (kona3edit_upload_is_allowed_image($ext)) {
+    if (kona3upload_is_allowed_image($ext)) {
         if (@getimagesize($file['tmp_name']) === false) {
             $ng('The file is not an image.');
             return;
         }
     }
-    $savefile = kona3edit_upload_unique_path(dirname($page_file), $name);
+    $savefile = kona3upload_unique_path(dirname($page_file), $name);
     if ($savefile === '') {
         $ng('Too many files with the same name.');
         return;
@@ -1105,52 +1106,29 @@ function kona3edit_upload_ajax($page)
     echo json_encode(array('result' => 'ok', 'name' => basename($savefile)));
 }
 
-// attach アクションと同じファイル名サニタイズ
+// 互換ラッパ (実体は kona3upload.inc.php、issue #428 R2)
+// ファイル名のサニタイズ
 function kona3edit_upload_sanitize_name($name)
 {
-    $name = basename(trim((string) $name));
-    $name = preg_replace('#[\'\"\<\>\\/\:\;\*\?\|\=\s]#', '_', $name);
-    // 挿入する #ref(...) 記法の引数区切りと衝突する文字も置換する
-    $name = str_replace(array('(', ')', ','), '_', $name);
-    return $name;
+    return kona3upload_sanitize_name($name);
 }
 
-// 設定 allow_upload_ext (セミコロン区切り) で許可されている拡張子か (小文字化済みの拡張子を渡す)
+// 許可されている拡張子か
 function kona3edit_upload_is_allowed($ext)
 {
-    $allow = explode(';', strtolower(kona3getConf('allow_upload_ext', '')));
-    return in_array($ext, $allow, true);
+    return kona3upload_is_allowed_ext($ext);
 }
 
-// 画像拡張子かつ設定 allow_upload_ext で許可されているものだけ通す
+// 画像拡張子かつ許可されているか
 function kona3edit_upload_is_allowed_image($ext)
 {
-    global $kona3conf;
-    $image_exts = array('png', 'jpg', 'jpeg', 'gif', 'bmp', 'ico', 'svg', 'webp', 'avif');
-    if (!in_array($ext, $image_exts, true)) {
-        return false;
-    }
-    $allow = isset($kona3conf['allow_upload_ext']) ? explode(';', strtolower($kona3conf['allow_upload_ext'])) : array();
-    return in_array($ext, $allow, true);
+    return kona3upload_is_allowed_image($ext);
 }
 
-// 同名ファイルがあれば _1, _2 ... と連番を付けた保存先を返す (attach と同じ規則)
+// 同名ファイルがあれば連番を付けた保存先を返す
 function kona3edit_upload_unique_path($dir, $name)
 {
-    $savefile = $dir . '/' . $name;
-    if (!file_exists($savefile)) {
-        return $savefile;
-    }
-    $ext = pathinfo($name, PATHINFO_EXTENSION);
-    $base = ($ext === '') ? $name : substr($name, 0, strlen($name) - strlen($ext) - 1);
-    $suffix = ($ext === '') ? '' : '.' . $ext;
-    for ($i = 1; $i < 200; $i++) {
-        $cand = $dir . '/' . $base . '_' . $i . $suffix;
-        if (!file_exists($cand)) {
-            return $cand;
-        }
-    }
-    return '';
+    return kona3upload_unique_path($dir, $name);
 }
 
 function kona3edit_ai_ajax($page)
