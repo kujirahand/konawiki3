@@ -1,5 +1,7 @@
 <?php
 
+require_once __DIR__ . '/recent_common.inc.php';
+
 /** メタ情報(data/.meta/*.json)の updated_at を基準に、最近更新されたページを列挙する
  * - DBを使わないため、Web経由でなくgit経由で更新したページも対象になる
  * - メタ情報が無いページは対象外 (git履歴から生成するスクリプトと併用すると便利)
@@ -14,36 +16,22 @@
 
 function kona3plugins_recent_meta_execute($args)
 {
-    $limit = 10;
-    $title = FALSE;
-    $filter = '';
-    foreach ($args as $arg) {
-        $arg = trim($arg);
-        if (preg_match('#^\d+$#', $arg)) {
-            $limit = intval($arg);
-        } else if (preg_match('#count=(\d+)$#', $arg, $m)) {
-            $limit = intval($m[1]);
-        } else if ($arg == 'title') {
-            $title = TRUE;
-        } else if (preg_match('#^filter=([^\,\)]+)#', $arg, $m)) {
-            $filter = $m[1];
-        }
-    }
+    // 引数解析・filter検証・除外・描画は共通処理 (#428 R6)
+    $opt = kona3plugins_recent_parse_args($args);
+    $limit = $opt['limit'];
+    $title = $opt['title'];
     $head = "<h3>" . lang('Recent') . "</h3>";
 
-    // filterは正規表現。デリミタ(#)をエスケープし、不正な正規表現ならエラーを返す
-    $pattern = '';
-    if ($filter !== '') {
-        $pattern = '#' . str_replace('#', '\\#', $filter) . '#';
-        if (@preg_match($pattern, '') === FALSE) {
-            return $head . "<p>Invalid filter</p>";
-        }
+    // filterは正規表現。不正ならエラーを返す
+    $pattern = kona3plugins_recent_filter_pattern($opt['filter']);
+    if ($pattern === FALSE) {
+        return $head . "<p>Invalid filter</p>";
     }
 
     // 更新日時の一覧(キャッシュ済み)を取得して、フィルタする
     $items = [];
     foreach (kona3plugins_recent_meta_index() as list($page, $mtime)) {
-        if ($page == "FrontPage" || $page == "MenuBar" || $page == "GlobalBar") {
+        if (kona3plugins_recent_is_excluded_page($page)) {
             continue;
         }
         // preg_matchが失敗(FALSE)した場合も、除外として扱う
@@ -59,27 +47,12 @@ function kona3plugins_recent_meta_execute($args)
         if ($count >= $limit) {
             break;
         }
-        // ページが実在するか確認
-        $is_live = kona3show_detect_file($page, $fname, $ext);
-        if (!$is_live) {
+        // ページが実在するものだけ表示する
+        $item = kona3plugins_recent_render_item($page, $mtime, $title, TRUE);
+        if ($item === NULL) {
             continue;
         }
-        $url = htmlspecialchars(kona3getPageURL($page), ENT_QUOTES);
-        $page_h = kona3text2html($page);
-        $mtime_h = kona3date($mtime);
-        if ($title) {
-            // 先頭行だけ読み、エスケープの前に切り詰める
-            $fp = @fopen($fname, 'r');
-            $line = $fp ? trim((string)fgets($fp)) : '';
-            if ($fp) {
-                fclose($fp);
-            }
-            if (mb_strlen($line) > 70) {
-                $line = mb_strimwidth($line, 0, 70, "...");
-            }
-            $page_h = htmlspecialchars($line, ENT_QUOTES);
-        }
-        $list .= "<li><a href='$url'>$page_h $mtime_h</a></li>";
+        $list .= $item;
         $count++;
     }
     if ($list === "") {
