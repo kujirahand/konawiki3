@@ -437,6 +437,39 @@ function kona3static_rejectSymlinkPath($outdir)
 }
 
 /**
+ * 出力先からの相対パスとして安全か (絶対パス・`..`・空の階層を含まない)
+ * マニフェストの値は改ざんや破損があり得るため、削除の前にも通す
+ * kona3static_writeFile と共通の検証 (#428 R3 で build 側から移動して一本化)
+ */
+function kona3static_isSafeRelPath($rel)
+{
+    if (!is_string($rel) || $rel === '' || $rel[0] === '/' || strpos($rel, "\0") !== false
+        || strpos($rel, '\\') !== false) {
+        return false;
+    }
+    foreach (explode('/', $rel) as $seg) {
+        if ($seg === '' || $seg === '.' || $seg === '..') {
+            return false;
+        }
+    }
+    return true;
+}
+
+/**
+ * 描画結果に動的リンクが残っていたら例外を投げる (#428 R3: buildPage と renderForBuild の検査を共通化)
+ * @throws Kona3StaticException
+ */
+function kona3static_checkNoDynamicLinks($html, $wikiName)
+{
+    $dynamic = kona3static_findDynamicLinks($html);
+    if (count($dynamic) > 0) {
+        throw new Kona3StaticException(
+            "Dynamic links remain in `$wikiName`: " . implode(', ', array_slice($dynamic, 0, 5))
+        );
+    }
+}
+
+/**
  * 出力先 `$outdir` の配下の相対パスに、一時ファイル→rename で原子的に書き込む
  * @return string 書き込んだ実パス
  */
@@ -450,14 +483,10 @@ function kona3static_writeFile($outdir, $relativePath, $content)
     if ($realOut === false) {
         throw new Kona3StaticException("Invalid output directory: $outdir");
     }
-    // 相対パスの検証
-    if ($relativePath === '' || $relativePath[0] === '/' || strpos($relativePath, "\0") !== false) {
+    // 相対パスの検証 (#428 R3: kona3static_isSafeRelPath に一本化。
+    // 従来の writeFile は許していたバックスラッシュ含みのパスも、isSafeRelPath の規則に合わせて拒否する)
+    if (!kona3static_isSafeRelPath($relativePath)) {
         throw new Kona3StaticException("Invalid output path: $relativePath");
-    }
-    foreach (explode('/', $relativePath) as $seg) {
-        if ($seg === '' || $seg === '.' || $seg === '..') {
-            throw new Kona3StaticException("Invalid output path: $relativePath");
-        }
     }
     $target = $realOut . '/' . $relativePath;
     $dir = dirname($target);
@@ -722,12 +751,7 @@ function kona3static_renderPage($wikiName)
 function kona3static_buildPage($wikiName, $outdir)
 {
     $html = kona3static_renderPage($wikiName);
-    $dynamic = kona3static_findDynamicLinks($html);
-    if (count($dynamic) > 0) {
-        throw new Kona3StaticException(
-            "Dynamic links remain in `$wikiName`: " . implode(', ', array_slice($dynamic, 0, 5))
-        );
-    }
+    kona3static_checkNoDynamicLinks($html, $wikiName); // #428 R3: 検査を共通化
     $rel = kona3getStaticFile($wikiName);
     $html = kona3static_relativizeHtml($html, $rel);
     kona3static_writeFile($outdir, $rel, $html);
