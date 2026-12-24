@@ -24,6 +24,10 @@ if (!defined('KONA3_PAGE_NAME_MAX_SEGMENT_BYTES')) {
 require_once __DIR__ . '/kona3login.inc.php';
 require_once __DIR__ . '/kona3upload.inc.php';
 require_once __DIR__ . '/kona3nav.inc.php';
+require_once __DIR__ . '/kona3token.inc.php';
+require_once __DIR__ . '/kona3notify.inc.php';
+require_once __DIR__ . '/kona3lock.inc.php';
+require_once __DIR__ . '/kona3git.inc.php';
 // --------------------------------------------------------------
 // param
 function kona3param($key, $def = NULL)
@@ -1258,108 +1262,6 @@ function kona3getPluginPathInfo($pname)
 }
 
 // -----------------------------------------------
-// CSRF token functions
-// -----------------------------------------------
-function kona3_getEditTokenKeyName($key)
-{
-    return "konawiki3_edit_token::{$key}";
-}
-
-function kona3_getEditTokenForceUpdate($key = 'default')
-{
-    $snameKey = kona3_getEditTokenKeyName($key);
-    $snameTime = kona3_getEditTokenKeyName("{$key}.time");
-    // generate new token
-    $token = bin2hex(random_bytes(128));
-    $_SESSION[$snameKey] = $token;
-    $_SESSION[$snameTime] = time();
-    return $_SESSION[$snameKey];
-}
-
-function kona3_getEditToken($key = 'default', $update = FALSE)
-{
-    $snameKey = kona3_getEditTokenKeyName($key);
-    $snameTime = kona3_getEditTokenKeyName("{$key}.time");
-    $limit = 60 * 60 * 24; // 1day
-
-    // force update?
-    if ($update) {
-        return kona3_getEditTokenForceUpdate($key);
-    }
-
-    // check empty
-    if (empty($_SESSION[$snameKey])) {
-        return kona3_getEditTokenForceUpdate($key);
-    }
-
-    // check expire
-    $time = isset($_SESSION[$snameTime]) ? $_SESSION[$snameTime] : time();
-    if (time() - $time >  $limit) {
-        return kona3_getEditTokenForceUpdate($key);
-    }
-
-    return $_SESSION[$snameKey];
-}
-
-// トークン検証の結果を理由付きで返す (#132)
-// 戻り値: 'ok' | 'no_session_token' | 'no_post_token' | 'mismatch'
-// - no_session_token: セッション側にトークンがない (セッション切れ等で、
-//   フォームを開いたときのセッションが失われている)
-// - no_post_token: 送信データ (POST、なければ GET) にトークンが
-//   含まれていない (古いフォームやトークンなしの送信)
-// - mismatch: トークンが一致しない (別のタブでフォームを開き直して
-//   トークンが更新された、期限切れで再発行された等)
-function kona3_checkEditTokenReason($key = 'default')
-{
-    $sname = kona3_getEditTokenKeyName($key);
-    $sessionValue = isset($_SESSION[$sname]) && is_string($_SESSION[$sname])
-        ? trim($_SESSION[$sname]) : '';
-    if ($sessionValue === '') {
-        return 'no_session_token';
-    }
-    $postRaw = kona3post($key, '');
-    $postValue = is_string($postRaw) ? trim($postRaw) : '';
-    if ($postValue === '') {
-        // GETリンクでトークンを渡す画面もあるため、POSTになければGETも見る (#46)。
-        // 履歴の表示/削除リンク (kona3db_getPageHistory が生成) や
-        // ユーザー一覧のリンクは GET で edit_token を渡す設計で、
-        // #126 では GET も照合していたが、#132 の理由付き化で
-        // POST のみに後退し、履歴削除リンクが常に Invalid Token に
-        // なっていた。POST を優先し、値が送られた場合だけ GET を使う。
-        $getRaw = isset($_GET[$key]) ? $_GET[$key] : '';
-        $postValue = is_string($getRaw) ? trim($getRaw) : '';
-    }
-    if ($postValue === '') {
-        return 'no_post_token';
-    }
-    return hash_equals($sessionValue, $postValue) ? 'ok' : 'mismatch';
-}
-
-function kona3_checkEditToken($key = 'default')
-{
-    return kona3_checkEditTokenReason($key) === 'ok';
-}
-
-function kona3_getEditTokenForm($page = 'default', $action = 'edit', $label = 'Edit', $style = '')
-{
-    // style
-    if ($style !== '') {
-        $style = "style='$style'";
-    }
-    // get token
-    $edit_token = kona3_getEditToken("edit_token");
-    $url = kona3getPageURL($page, $action);
-    // html
-    $html = implode("\n", [
-        "<form method='POST' action='$url'>",
-        "<input type='hidden' name='edit_token' value='$edit_token'>",
-        "<input type='submit' class='pure-button pure-button-primary' value='$label' $style>",
-        "</form>",
-    ]);
-    return $html;
-}
-
-// -----------------------------------------------
 
 function kona3getShortcutLink()
 {
@@ -1392,34 +1294,6 @@ function kona3getShortcutLink()
 
 
 
-// 戻り値: TRUE=送信を試みた, FALSE=送信設定が未完了のため送信しなかった
-// (admin_email が未設定または初期値のままでは送信しない。その場合に
-// 呼び出し側が無言で「送信しました」と案内しないよう、結果を返す)
-function kona3lib_send_email($to, $subject, $email_body)
-{
-    $admin_email = kona3getConf('admin_email', '');
-    if ($admin_email == '' || $admin_email == 'admin@example.com') {
-        return FALSE;
-    }
-    $headers = "From: $admin_email";
-    @mb_send_mail($to, $subject, $email_body, $headers);
-    //
-    // 送信したことを記録する
-    $db = database_get();
-    $stmt = $db->prepare(
-        'INSERT INTO email_logs (mailto, body, title, ctime) ' .
-            'VALUES(?, ?,?,?)'
-    );
-    $stmt->execute([$to, $email_body, $subject, time()]);
-    return TRUE;
-}
-
-function kona3lib_send_email_to_admin($subject, $email_body)
-{
-    $admin_email = kona3getConf('admin_email', '');
-    kona3lib_send_email($admin_email, $subject, $email_body);
-}
-
 function kona3jump($url, $msg = '')
 {
     header("Location: $url");
@@ -1434,57 +1308,6 @@ function kona3path_join($path, $file)
     } else {
         return $path . '/' . $file;
     }
-}
-
-function kona3postDiscordWebhook($page, $msg = '')
-{
-    $discord_webhook_url = kona3getConf('discord_webhook_url', '');
-    if ($discord_webhook_url == '') {
-        return;
-    }
-    // Webhook
-    $wikiTitle = kona3getConf('wiki_title', 'konawiki3');
-    // MenuやFrontPageは除外
-    if (preg_match('#^(Menu|FrontPage|GlobalBar|SideBar)$#', $page)) {
-        return;
-    }
-    // check interval
-    $last_times = json_decode(kona3db_getMetaStr('discord_webhook_last_times', '{}'), TRUE);
-    // 3時間以内のエントリのみ残す
-    $remain = [];
-    $limit = time() - 60 * 60 * 3;
-    // ~~~~~~~~~ $limit -----$val------ $now
-    foreach ($last_times as $key => $val) {
-        if ($limit < $val) {
-            $remain[$key] = $val;
-        }
-    }
-    $last_times = $remain;
-    // check interval
-    $last_t = isset($last_times[$page]) ? $last_times[$page] : 0;
-    if ($last_t == 0) { // new post
-        $last_times[$page] = time();
-        kona3db_setMetaStr('discord_webhook_last_times', json_encode($last_times));
-    } else {
-        return;
-    }
-
-    // page link
-    $app_url = kona3getPageURL($page);
-    //メッセージの内容を定義
-    $contents = sprintf(lang('The page "%s" has been updated.'), $page) . "\n$app_url";
-    $message = array(
-        'username' => $wikiTitle,
-        'content'  => $contents
-    );
-    $message_json = json_encode($message);
-    // curlを利用してポスト(非同期)
-    $curl_command = sprintf(
-        'curl -X POST %s -H "Content-Type: application/json; charset=utf-8" -d %s --insecure > /dev/null 2>&1 &',
-        escapeshellarg($discord_webhook_url),
-        escapeshellarg($message_json)
-    );
-    @exec($curl_command);
 }
 
 function kona3lib_checkSecurity()
@@ -1551,87 +1374,6 @@ function kona3_normalizeNewlineCode($contents, $fname)
         return str_replace("\n", "\r\n", $lf);
     }
     return $lf;
-}
-
-function kona3lock_save($path, $contents, $retry = 3, $usleep = 100000)
-{
-    for ($try = 0; $try < $retry; $try++) {
-        $fp = fopen($path, 'c+');
-        if (!$fp) {
-            return FALSE;
-        }
-        if (flock($fp, LOCK_EX)) {
-            ftruncate($fp, 0);
-            fwrite($fp, $contents);
-            flock($fp, LOCK_UN);
-            fclose($fp);
-            return TRUE;
-        }
-        fclose($fp);
-        usleep($usleep);
-    }
-    return FALSE;
-}
-
-// kona3lock_save の排他版: ロック保持中に現行内容のハッシュが
-// $expected_hash と一致する場合だけ書き換える (issue #239 レビュー対応)。
-// 戻り値: TRUE=書き込み成功 / FALSE=I/O失敗 / 'conflict'=内容が変わっていた
-function kona3lock_save_checked($path, $contents, $expected_hash, $retry = 3, $usleep = 100000)
-{
-    for ($try = 0; $try < $retry; $try++) {
-        $fp = fopen($path, 'c+');
-        if (!$fp) {
-            usleep($usleep);
-            continue;
-        }
-        if (flock($fp, LOCK_EX)) {
-            rewind($fp);
-            $cur = stream_get_contents($fp);
-            if ($cur === FALSE || kona3getPageHash($cur) !== $expected_hash) {
-                flock($fp, LOCK_UN);
-                fclose($fp);
-                return 'conflict';
-            }
-            ftruncate($fp, 0);
-            rewind($fp);
-            fwrite($fp, $contents);
-            flock($fp, LOCK_UN);
-            fclose($fp);
-            return TRUE;
-        }
-        fclose($fp);
-        usleep($usleep);
-    }
-    return FALSE;
-}
-
-// file lock load
-function kona3lock_load($path, $retry = 3, $usleep = 100000)
-{
-    // ファイルかどうかチェック
-    if (is_file($path) === FALSE) {
-        return FALSE;
-    }
-    for ($try = 0; $try < $retry; $try++) {
-        $fp = fopen($path, 'r');
-        if (!$fp) {
-            return FALSE;
-        }
-        if (flock($fp, LOCK_SH)) {
-            $size = filesize($path);
-            if ($size > 0) {
-                $contents = fread($fp, $size);
-            } else {
-                $contents = '';
-            }
-            flock($fp, LOCK_UN);
-            fclose($fp);
-            return $contents;
-        }
-        fclose($fp);
-        usleep($usleep);
-    }
-    return FALSE;
 }
 
 // versionup notice
@@ -1704,88 +1446,5 @@ function kona3triggerHook($hookName, ...$args) {
     }
     foreach ($kona3hooks[$hookName] as $callback) {
         call_user_func_array($callback, $args);
-    }
-}
-
-/**
- * Git commit and push helper for hooks.
- * 
- * @param string $page
- * @param string $edit_ext
- * @return void
- * @throws Exception
- */
-function kona3git_commit_and_push($page, $edit_ext, $old_ext = '') {
-    global $kona3conf;
-    $autoload_file = __DIR__ . '/vendor/autoload.php';
-    if (file_exists($autoload_file)) {
-        require_once $autoload_file;
-    } else {
-        throw new Exception('vendor/autoload.php not found. Please run composer install.');
-    }
-
-    // edit_ext / old_ext の検証 (#53 agy レビュー指摘):
-    // 直接編集できる拡張子以外が渡された場合は、実際のファイルから解決する。
-    // (改ざんされた edit_ext='php' 等で data/xxxx.php を対象にしてしまわないため)
-    if (!kona3isEditableExt($edit_ext)) {
-        $resolved_ext = kona3getFileExt(koan3getWikiFileText($page));
-        $edit_ext = kona3isEditableExt($resolved_ext)
-            ? $resolved_ext : kona3getConf('def_text_ext', 'md');
-        if (!kona3isEditableExt($edit_ext)) {
-            $edit_ext = 'md';
-        }
-    }
-    if (!kona3isEditableExt($old_ext)) {
-        $old_ext = '';
-    }
-
-    // Get absolute path of wiki file
-    // 直接編集できる拡張子 (.txt / .md) の場合だけ、それがファイルの拡張子である。
-    // それ以外の拡張子 (php など) はページ名の一部なので、edit_ext を付与する (#53)
-    $test_ext = kona3getFileExt($page);
-    if ($test_ext != '' && kona3isEditableExt($test_ext)) {
-        $fname = kona3getWikiFile($page, FALSE, '');
-        $page_no_ext = kona3stripEditableExt($page);
-    } else {
-        $fname = kona3getWikiFile($page . '.' . $edit_ext, FALSE, '');
-        $page_no_ext = $page;
-    }
-
-    if (!file_exists($fname)) {
-        return;
-    }
-
-    // Resolve old file path for removal if provided
-    $old_fname = '';
-    if ($old_ext !== '' && $old_ext !== $edit_ext) {
-        $old_fname = kona3getWikiFile($page_no_ext . '.' . $old_ext, FALSE, '');
-    }
-
-    try {
-        $branch = $kona3conf["git_branch"];
-        $remote_repository = $kona3conf["git_remote_repository"];
-        $repo = new Cz\Git\GitRepository(dirname($fname));
-
-        if ($repo->getCurrentBranchName() != $branch) {
-            $repo->checkout($branch);
-        }
-
-        // Remove old file from Git if it exists and is different
-        if ($old_fname !== '' && $old_fname !== $fname) {
-            try {
-                $repo->removeFile($old_fname);
-            } catch (Exception $e) {
-                // Ignore errors if the file is not tracked or doesn't exist in git index
-            }
-        }
-
-        $repo->addFile($fname);
-        if ($repo->hasChanges()) {
-            $userId = kona3getUserId();
-            $repo->commit("Update $page by $userId");
-            $repo->push($remote_repository, array($branch));
-        }
-    } catch (Exception $e) {
-        throw new Exception('Git Error:' . $e->getMessage());
     }
 }

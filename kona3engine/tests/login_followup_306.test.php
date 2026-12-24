@@ -101,7 +101,8 @@ $rotatePos = strpos($loginAct, 'kona3_getEditTokenForceUpdate(KONA3_LOGIN_CSRF_K
 test_assert(__LINE__, $successPos !== FALSE && $rotatePos !== FALSE, '306 rotate: login_handle_success rotates the login token');
 
 // --- 低6: トークン照合が hash_equals で行われる ---
-$libSrc = file_get_contents(KONA3_DIR_ENGINE . '/kona3lib.inc.php');
+// 編集トークンは kona3token.inc.php へ分離された (#428 R4)
+$libSrc = file_get_contents(KONA3_DIR_ENGINE . '/kona3token.inc.php');
 $reasonPos = strpos($libSrc, 'function kona3_checkEditTokenReason');
 test_assert(__LINE__, $reasonPos !== FALSE && strpos($libSrc, 'hash_equals($sessionValue, $postValue)', $reasonPos) !== FALSE, '306 hash_equals: token comparison uses hash_equals');
 // 理由判定の動作は従来どおり
