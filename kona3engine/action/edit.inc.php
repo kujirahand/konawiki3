@@ -738,57 +738,10 @@ function kona3edit_resolveTargetFile($page, $edit_ext, $page_mode)
 }
 
 
-function kona3_trywrite(&$txt, &$a_hash, $i_mode, &$result)
+function kona3edit_checkWriteTarget($fname, $i_mode, $postId)
 {
-    global $kona3conf, $page;
+    global $kona3conf;
 
-    $edit_txt = kona3param('edit_txt', '');
-    $a_hash_frm = kona3param('a_hash', '');
-    $tags = kona3param('tags', '');
-    $edit_ext = kona3param('edit_ext', '');
-    $page_mode = kona3param('page_mode', '');
-    $a_mode = kona3param('a_mode', '');
-    $postId = intval(kona3param('postId', 0)); // option
-
-    // 保存先ファイルの解決は kona3edit_resolveTargetFile() に集約 (#428 R1)
-    // $page は末尾の拡張子を除去した値に更新される (後段の DB 書込・フック・URL 生成に効く)
-    list($page, $edit_ext, $fname, $old_fname) = kona3edit_resolveTargetFile($page, $edit_ext, $page_mode);
-    $user_id = kona3getUserId();
-
-    // 凍結ページの確認 (issue #16)
-    // 保存経路 (form / ajax / git) はすべてこの関数を通るので、ここで一括して弾く。
-    $frozen_error = kona3edit_frozenError($page, $edit_txt);
-    if ($frozen_error !== '') {
-        kona3_edit_err($frozen_error, $i_mode, 'frozen');
-        return "";
-    }
-
-    // ページ名の文字数制限を確認する (issue #133)
-    // 長すぎるページ名は既存ページでも保存できない (編集画面を開いた時点でも警告する)。
-    // ただし本文を空にしてページを削除する操作は、ファイルを作らないので許可する
-    if (trim($edit_txt) !== '') {
-        $page_name_error = kona3getPageNameTooLongMessage($page);
-        if ($page_name_error !== '') {
-            kona3_edit_err($page_name_error, $i_mode, $postId);
-            return "";
-        }
-    }
-
-    // 改行コードを設定に基づいて正規化 (issue #251)
-    // (ブラウザのtextareaは送信時にLFをCRLFに変えてしまうため)
-    $edit_txt = kona3_normalizeNewlineCode($edit_txt, $fname);
-
-    $result = FALSE;
-    // check hash
-    if ($a_hash_frm !== $a_hash) { // conflict
-        return kona3_conflict($edit_txt, $txt, $i_mode);
-    }
-
-    // エイリアス同期のための情報を事前取得
-    require_once dirname(__FILE__) . '/show.inc.php';
-    $old_alias_target = kona3show_find_alias_target($txt);
-    $new_alias_target = kona3show_find_alias_target($edit_txt);
-    // save
     // === for FILE ===
     if (file_exists($fname)) {
         if (!is_writable($fname)) {
@@ -842,6 +795,11 @@ function kona3_trywrite(&$txt, &$a_hash, $i_mode, &$result)
             }
         }
     }
+    return null;
+}
+
+function kona3edit_writePageFile($page, $fname, $old_fname, $edit_txt, $a_hash, $txt, $i_mode, $postId, $user_id, $tags, &$result)
+{
     // remove file?
     // テキストが空白ならファイルを削除
     if (trim($edit_txt) === "") {
@@ -887,7 +845,11 @@ function kona3_trywrite(&$txt, &$a_hash, $i_mode, &$result)
         // === for Database ===
         kona3db_writePage($page, $edit_txt, $user_id, $tags);
     }
+    return null;
+}
 
+function kona3edit_finishWrite($page, $edit_txt, $edit_ext, $i_mode, $postId, $a_mode, $tags, $page_mode, $old_alias_target, $new_alias_target, &$result)
+{
     // === hook ===
     // 元の edit_ext が直接編集できる拡張子の場合だけ、旧拡張子として扱う (#53)
     $orig_edit_ext = kona3param('edit_ext', '');
@@ -938,6 +900,69 @@ function kona3_trywrite(&$txt, &$a_hash, $i_mode, &$result)
     header("location:$jump");
     echo "ok, saved.";
     return TRUE;
+}
+
+function kona3_trywrite(&$txt, &$a_hash, $i_mode, &$result)
+{
+    global $kona3conf, $page;
+
+    $edit_txt = kona3param('edit_txt', '');
+    $a_hash_frm = kona3param('a_hash', '');
+    $tags = kona3param('tags', '');
+    $edit_ext = kona3param('edit_ext', '');
+    $page_mode = kona3param('page_mode', '');
+    $a_mode = kona3param('a_mode', '');
+    $postId = intval(kona3param('postId', 0)); // option
+
+    // 保存先ファイルの解決は kona3edit_resolveTargetFile() に集約 (#428 R1)
+    // $page は末尾の拡張子を除去した値に更新される (後段の DB 書込・フック・URL 生成に効く)
+    list($page, $edit_ext, $fname, $old_fname) = kona3edit_resolveTargetFile($page, $edit_ext, $page_mode);
+    $user_id = kona3getUserId();
+
+    // 凍結ページの確認 (issue #16)
+    // 保存経路 (form / ajax / git) はすべてこの関数を通るので、ここで一括して弾く。
+    $frozen_error = kona3edit_frozenError($page, $edit_txt);
+    if ($frozen_error !== '') {
+        kona3_edit_err($frozen_error, $i_mode, 'frozen');
+        return "";
+    }
+
+    // ページ名の文字数制限を確認する (issue #133)
+    // 長すぎるページ名は既存ページでも保存できない (編集画面を開いた時点でも警告する)。
+    // ただし本文を空にしてページを削除する操作は、ファイルを作らないので許可する
+    if (trim($edit_txt) !== '') {
+        $page_name_error = kona3getPageNameTooLongMessage($page);
+        if ($page_name_error !== '') {
+            kona3_edit_err($page_name_error, $i_mode, $postId);
+            return "";
+        }
+    }
+
+    // 改行コードを設定に基づいて正規化 (issue #251)
+    // (ブラウザのtextareaは送信時にLFをCRLFに変えてしまうため)
+    $edit_txt = kona3_normalizeNewlineCode($edit_txt, $fname);
+
+    $result = FALSE;
+    // check hash
+    if ($a_hash_frm !== $a_hash) { // conflict
+        return kona3_conflict($edit_txt, $txt, $i_mode);
+    }
+
+    // エイリアス同期のための情報を事前取得
+    require_once dirname(__FILE__) . '/show.inc.php';
+    $old_alias_target = kona3show_find_alias_target($txt);
+    $new_alias_target = kona3show_find_alias_target($edit_txt);
+    // save
+    $r = kona3edit_checkWriteTarget($fname, $i_mode, $postId);
+    if ($r !== null) {
+        return $r;
+    }
+    $r = kona3edit_writePageFile($page, $fname, $old_fname, $edit_txt, $a_hash, $txt, $i_mode, $postId, $user_id, $tags, $result);
+    if ($r !== null) {
+        return $r;
+    }
+
+    return kona3edit_finishWrite($page, $edit_txt, $edit_ext, $i_mode, $postId, $a_mode, $tags, $page_mode, $old_alias_target, $new_alias_target, $result);
 }
 
 function kona3_trygit(&$txt, &$a_hash, $i_mode)
