@@ -675,19 +675,22 @@ function kona3edit_normalizeEditExt($page, $edit_ext)
     return kona3isEditableExt($resolved) ? $resolved : 'md';
 }
 
-
-function kona3_trywrite(&$txt, &$a_hash, $i_mode, &$result)
+// 保存先ファイルを解決する純粋関数 (#428 R1)
+// kona3_trywrite() と kona3_trygit() に重複していた処理をまとめたもの。
+// - edit_ext を kona3edit_normalizeEditExt() で正規化する
+// - 既存ファイルがある場合、および、ページ名に拡張子が明示されている場合は
+//   拡張子を変えない。新規作成時のみ page_mode (Markdown→md / KonaNotation→txt) で決める
+// - ページ名末尾の ".{edit_ext}" を除去する
+// 戻り値: array($page2, $new_ext, $fname, $old_fname)
+//  $page2    : 末尾の拡張子を除去したページ名
+//  $new_ext  : 同期後の拡張子
+//  $fname    : 保存先ファイルのフルパス
+//  $old_fname: 拡張子が変わる場合の旧ファイルパス、変わらなければ ''
+// ※ trygit は従来、明示拡張子のページ (memo.txt など) でも "{$page}.{$edit_ext}"
+//   (memo.txt.md のような存在しないファイル) を見ていたが、この関数に統一したことで
+//   実際に保存されたファイルを見るようになった (意図した挙動統一)。
+function kona3edit_resolveTargetFile($page, $edit_ext, $page_mode)
 {
-    global $kona3conf, $page;
-
-    $edit_txt = kona3param('edit_txt', '');
-    $a_hash_frm = kona3param('a_hash', '');
-    $tags = kona3param('tags', '');
-    $edit_ext = kona3param('edit_ext', '');
-    $page_mode = kona3param('page_mode', '');
-    $a_mode = kona3param('a_mode', '');
-    $postId = intval(kona3param('postId', 0)); // option
-
     // edit_ext を検証する (ページ名が .txt/.md で終わる場合はその拡張子、
     // 不正・欠落した値は実際のファイルから解決した拡張子にする) (#53)
     $edit_ext = kona3edit_normalizeEditExt($page, $edit_ext);
@@ -708,12 +711,9 @@ function kona3_trywrite(&$txt, &$a_hash, $i_mode, &$result)
 
     // page_mode に基づいて拡張子を同期
     $new_ext = $edit_ext;
-    if ($has_existing_file || $has_explicit_ext) {
-        // 既存ファイルがある場合、および、ページ名に拡張子が明示されている
-        // 場合は拡張子を変更しない (記法モードはメタ情報で管理される)
-        $new_ext = $edit_ext;
-    } else {
+    if (!$has_existing_file && !$has_explicit_ext) {
         // 新規ファイル作成時のみ、page_mode に応じて拡張子を変更可能
+        // (既存ファイル・明示拡張子の場合は、記法モードはメタ情報で管理される)
         if ($page_mode === 'Markdown') {
             $new_ext = 'md';
         } else if ($page_mode === 'KonaNotation') {
@@ -732,8 +732,26 @@ function kona3_trywrite(&$txt, &$a_hash, $i_mode, &$result)
         $old_fname = kona3getEditFile("{$page}.{$edit_ext}", $dummy_ext);
     }
 
-    $edit_ext = $new_ext;
-    $fname = kona3getEditFile("{$page}.{$edit_ext}", $ext);
+    $fname = kona3getEditFile("{$page}.{$new_ext}", $ext);
+    return array($page, $new_ext, $fname, $old_fname);
+}
+
+
+function kona3_trywrite(&$txt, &$a_hash, $i_mode, &$result)
+{
+    global $kona3conf, $page;
+
+    $edit_txt = kona3param('edit_txt', '');
+    $a_hash_frm = kona3param('a_hash', '');
+    $tags = kona3param('tags', '');
+    $edit_ext = kona3param('edit_ext', '');
+    $page_mode = kona3param('page_mode', '');
+    $a_mode = kona3param('a_mode', '');
+    $postId = intval(kona3param('postId', 0)); // option
+
+    // 保存先ファイルの解決は kona3edit_resolveTargetFile() に集約 (#428 R1)
+    // $page は末尾の拡張子を除去した値に更新される (後段の DB 書込・フック・URL 生成に効く)
+    list($page, $edit_ext, $fname, $old_fname) = kona3edit_resolveTargetFile($page, $edit_ext, $page_mode);
     $user_id = kona3getUserId();
 
     // 凍結ページの確認 (issue #16)
@@ -926,7 +944,6 @@ function kona3_trygit(&$txt, &$a_hash, $i_mode)
     global $kona3conf, $page;
     $edit_txt = kona3param('edit_txt', '');
     $edit_ext = kona3param('edit_ext', '');
-    $edit_ext = kona3edit_normalizeEditExt($page, $edit_ext);
     $page_mode = kona3param('page_mode', '');
 
     // 先に保存
@@ -935,18 +952,12 @@ function kona3_trygit(&$txt, &$a_hash, $i_mode)
         return $msg;
     }
 
-    // 既存ファイルの存在確認
-    $original_fname = kona3getEditFile("{$page}.{$edit_ext}", $dummy_ext);
-    $has_existing_file = file_exists($original_fname);
-
-    // page_mode に基づいて拡張子を同期
-    if (!$has_existing_file) {
-        if ($page_mode === 'Markdown') {
-            $edit_ext = 'md';
-        } else if ($page_mode === 'KonaNotation') {
-            $edit_ext = 'txt';
-        }
-    }
+    // 保存先の解決は trywrite と同じ kona3edit_resolveTargetFile() を使う (#428 R1)
+    // (trywrite 内で $page は拡張子除去済みに更新されている。除去済みの $page を
+    //  再度渡しても結果は変わらない)
+    // 明示拡張子のページ (memo.txt など) では、従来 "{$page}.{$edit_ext}" という
+    // 存在しないファイルを見ていたが、実際に保存されたファイルを見るようになる (挙動統一)
+    list($page_dummy, $edit_ext, $original_fname, $old_dummy) = kona3edit_resolveTargetFile($page, $edit_ext, $page_mode);
 
     // result
     if ($i_mode == "ajax") {
