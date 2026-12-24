@@ -1,0 +1,68 @@
+/* Image zoom overlay styles (issue #424). Loaded by the ref/image plugin together with image_zoom.js. */
+.kona3-image-zoom { cursor: zoom-in; }
+#kona3-image-zoom-overlay {
+    position: fixed; inset: 0; z-index: 10000;
+    background: rgba(40, 40, 48, 0.78);
+    display: flex; align-items: center; justify-content: center;
+    animation: kona3-zoom-fade 0.2s ease-out;
+}
+#kona3-image-zoom-overlay .kona3-zoom-card {
+    display: flex; flex-direction: column; gap: 10px;
+    box-sizing: border-box; padding: 14px 16px;
+    max-width: 92vw; max-height: 92vh;
+    background: #fff; color: #222; border-radius: 18px;
+    box-shadow: 0 12px 40px rgba(0, 0, 0, 0.35);
+    animation: kona3-zoom-pop 0.2s ease-out;
+}
+@keyframes kona3-zoom-fade { from { opacity: 0; } to { opacity: 1; } }
+@keyframes kona3-zoom-pop {
+    from { opacity: 0; transform: scale(0.96); }
+    to { opacity: 1; transform: scale(1); }
+}
+@media (prefers-reduced-motion: reduce) {
+    #kona3-image-zoom-overlay, #kona3-image-zoom-overlay .kona3-zoom-card { animation: none; }
+}
+#kona3-image-zoom-overlay .kona3-zoom-header,
+#kona3-image-zoom-overlay .kona3-zoom-footer {
+    display: flex; align-items: center; gap: 10px; flex: 0 0 auto;
+}
+#kona3-image-zoom-overlay .kona3-zoom-title {
+    flex: 1 1 auto; min-width: 0; font-size: 0.95em; font-weight: bold; color: #222;
+    white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
+}
+#kona3-image-zoom-overlay .kona3-zoom-body {
+    flex: 1 1 auto; min-height: 0; display: flex; align-items: center; justify-content: center;
+}
+#kona3-image-zoom-overlay .kona3-zoom-body img {
+    max-width: 100%; max-height: 70vh; min-height: 0;
+    /* カードが max-height で縮んだ場合は、画像領域の高さにも連動させる */
+    max-height: min(70vh, 100%);
+    object-fit: contain; border-radius: 10px;
+}
+#kona3-image-zoom-overlay .kona3-zoom-caption {
+    flex: 1 1 auto; min-width: 0; font-size: 0.9em; color: #444;
+    white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
+}
+#kona3-image-zoom-overlay .kona3-zoom-actions {
+    margin-left: auto; display: flex; gap: 0.5em; flex: 0 0 auto;
+}
+#kona3-image-zoom-overlay .kona3-zoom-actions a,
+#kona3-image-zoom-overlay .kona3-zoom-actions button.kona3-zoom-text {
+    font-size: 0.9em; padding: 0.4em 0.9em; cursor: pointer; color: #222;
+    background: #f1f1f4; border: 1px solid #ccc; border-radius: 8px;
+    text-decoration: none; font-family: inherit;
+}
+#kona3-image-zoom-overlay .kona3-zoom-actions a:hover,
+#kona3-image-zoom-overlay .kona3-zoom-actions button.kona3-zoom-text:hover {
+    background: #e2e2e8;
+}
+#kona3-image-zoom-overlay .kona3-zoom-close {
+    flex: 0 0 auto; display: flex; align-items: center; justify-content: center;
+    width: 2em; height: 2em; padding: 0; box-sizing: border-box;
+    cursor: pointer; color: #222; background: #f1f1f4;
+    border: 1px solid #ccc; border-radius: 50%;
+}
+#kona3-image-zoom-overlay .kona3-zoom-close:hover { background: #e2e2e8; }
+#kona3-image-zoom-overlay .kona3-zoom-close svg {
+    width: 1em; height: 1em; stroke: currentColor;
+}
