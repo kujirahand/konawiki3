@@ -20,23 +20,40 @@ test_assert(__LINE__, strpos($html, '#image(javascript_alert') !== false, '#imag
 // --- zoom (issue #245) ---
 global $kona3conf;
 unset($kona3conf['plugins.image.zoom.init']);
+// 登録回数を数えやすくするため、このファイルの前段で登録された zoom 用
+// リソースがあれば除いておく (#428 R9 で $kona3conf 登録方式に変更)
+foreach (['css', 'js'] as $rk) {
+    if (!empty($kona3conf[$rk])) {
+        $kona3conf[$rk] = array_values(array_filter($kona3conf[$rk], function ($u) {
+            return strpos($u, 'image_zoom.') === false;
+        }));
+    }
+}
 
 $html = kona3plugins_image_execute(['https://example.com/a.png']);
 test_assert(__LINE__, strpos($html, "class='kona3-image-zoom'") !== false, '#image: image link has zoom class');
-test_assert(__LINE__, strpos($html, 'kona3-image-zoom-overlay') !== false, '#image: zoom CSS/JS is output on first use');
-test_assert(__LINE__, strpos($html, '__LABEL_') === false, '#image: zoom labels are all replaced');
-test_assert(__LINE__, strpos($html, 'kona3-zoom-card') !== false, '#image: zoom has card structure');
-test_assert(__LINE__, strpos($html, 'history.pushState') !== false, '#image: zoom pushes history state');
-test_assert(__LINE__, strpos($html, 'popstate') !== false, '#image: zoom handles popstate (back button)');
-test_assert(__LINE__, strpos($html, 'kona3ImageZoom') !== false, '#image: zoom history state key');
-test_assert(__LINE__, strpos($html, 'history.back();') !== false, '#image: zoom UI close consumes history via history.back');
-test_assert(__LINE__, strpos($html, "document.body.style.overflow = 'hidden'") !== false, '#image: zoom locks body scroll while open');
-test_assert(__LINE__, strpos($html, 'cap.textContent = caption') !== false, '#image: zoom caption is set via textContent');
-test_assert(__LINE__, strpos($html, 'cap.innerHTML') === false, '#image: zoom caption is not set via innerHTML');
-test_assert(__LINE__, strpos($html, 'title.textContent = fileName(src)') !== false, '#image: zoom title is set via textContent');
-test_assert(__LINE__, strpos($html, "searchParams.get('f')") !== false, '#image: zoom file name resolves f= query parameter');
-test_assert(__LINE__, strpos($html, 'touchend') !== false && strpos($html, 'dy >= 80 &&') !== false, '#image: zoom closes on downward swipe');
-test_assert(__LINE__, strpos($html, 'max-height: min(70vh, 100%)') !== false, '#image: zoom image height follows card body height');
+$zoom_css = file_get_contents(KONA3_DIR_ENGINE . '/resource/image_zoom.css');
+$zoom_js = file_get_contents(KONA3_DIR_ENGINE . '/resource/image_zoom.js');
+test_assert(__LINE__, strpos($zoom_css, 'kona3-image-zoom-overlay') !== false, '#image: zoom CSS has overlay style');
+test_assert(__LINE__, strpos($zoom_js, 'kona3-image-zoom-overlay') !== false, '#image: zoom JS creates overlay');
+test_assert(__LINE__, strpos($html, '__LABEL_') === false && strpos($zoom_js, '__LABEL_') === false, '#image: zoom labels are all replaced');
+test_assert(__LINE__, strpos($zoom_css, 'kona3-zoom-card') !== false && strpos($zoom_js, 'kona3-zoom-card') !== false, '#image: zoom has card structure');
+test_assert(__LINE__, strpos($zoom_js, 'history.pushState') !== false, '#image: zoom pushes history state');
+test_assert(__LINE__, strpos($zoom_js, 'popstate') !== false, '#image: zoom handles popstate (back button)');
+test_assert(__LINE__, strpos($zoom_js, 'kona3ImageZoom') !== false, '#image: zoom history state key');
+test_assert(__LINE__, strpos($zoom_js, 'history.back();') !== false, '#image: zoom UI close consumes history via history.back');
+test_assert(__LINE__, strpos($zoom_js, "document.body.style.overflow = 'hidden'") !== false, '#image: zoom locks body scroll while open');
+test_assert(__LINE__, strpos($zoom_js, 'cap.textContent = caption') !== false, '#image: zoom caption is set via textContent');
+test_assert(__LINE__, strpos($zoom_js, 'cap.innerHTML') === false, '#image: zoom caption is not set via innerHTML');
+test_assert(__LINE__, strpos($zoom_js, 'title.textContent = fileName(src)') !== false, '#image: zoom title is set via textContent');
+test_assert(__LINE__, strpos($zoom_js, "searchParams.get('f')") !== false, '#image: zoom file name resolves f= query parameter');
+test_assert(__LINE__, strpos($zoom_js, 'touchend') !== false && strpos($zoom_js, 'dy >= 80 &&') !== false, '#image: zoom closes on downward swipe');
+test_assert(__LINE__, strpos($zoom_css, 'max-height: min(70vh, 100%)') !== false, '#image: zoom image height follows card body height');
+$css_url = kona3getResourceURL('image_zoom.css', TRUE);
+$js_url = kona3getResourceURL('image_zoom.js', TRUE);
+test_assert(__LINE__, in_array($css_url, $kona3conf['css'], true), '#image: zoom CSS is registered as a resource');
+test_assert(__LINE__, in_array($js_url, $kona3conf['js'], true), '#image: zoom JS is registered as a resource');
+test_assert(__LINE__, strpos($html, 'KONA3_ZOOM_LABELS') !== false, '#image: zoom labels are passed via KONA3_ZOOM_LABELS');
 $dl = lang('Image Download');
 $cl = lang('Image Close');
 test_assert(__LINE__, strpos($html, json_encode($dl, JSON_UNESCAPED_UNICODE | JSON_HEX_TAG | JSON_HEX_AMP | JSON_HEX_APOS | JSON_HEX_QUOT)) !== false, '#image: zoom has localized download button');
@@ -52,7 +69,8 @@ foreach (['ja', 'en'] as $l) {
 
 $html = kona3plugins_image_execute(['https://example.com/b.png']);
 test_assert(__LINE__, strpos($html, "class='kona3-image-zoom'") !== false, '#image: second image also zoomable');
-test_assert(__LINE__, strpos($html, '<script>') === false, '#image: zoom script is output only once');
+test_assert(__LINE__, strpos($html, 'KONA3_ZOOM_LABELS') === false, '#image: zoom init is output only once');
+test_assert(__LINE__, count(array_keys($kona3conf['js'], $js_url, true)) === 1, '#image: zoom JS is registered only once');
 
 $html = kona3plugins_image_execute(['https://example.com/c.png', '@https://example.com/page']);
 test_assert(__LINE__, strpos($html, "class='kona3-image-zoom'") === false, '#image: explicit @link disables zoom');
