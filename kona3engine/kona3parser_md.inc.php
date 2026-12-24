@@ -313,11 +313,6 @@ function kona3markdown_parser_unterminatedCommentPos($line)
 }
 
 /**
- * After a block comment is discarded, if the rest of its line is empty,
- * consume the line ending too, so the comment line does not act as a
- * blank line (paragraph separator) or leave a stray empty line behind.
- */
-/**
  * Byte offset of the first backtick run in $text whose length is exactly
  * $run (a code span is closed only by a run of the same length as its
  * opener, as in kona3markdown_parser_unterminatedCommentPos()),
@@ -344,6 +339,11 @@ function kona3markdown_parser_codeSpanClosePos($text, $run)
     return FALSE;
 }
 
+/**
+ * After a block comment is discarded, if the rest of its line is empty,
+ * consume the line ending too, so the comment line does not act as a
+ * blank line (paragraph separator) or leave a stray empty line behind.
+ */
 function kona3markdown_parser_skipCommentLineEnd(&$text)
 {
     if (preg_match('#^[ \t]*\n#', $text, $m)) {
@@ -390,24 +390,14 @@ function kona3markdown_parser_render($tokens, $flag_isContents = TRUE)
             }
 
             // Check if the second row is a separator row
+            // セパレータ判定と align 決定は parse 側と共通の関数を使う (#428 R5)
             $is_separator = false;
             $aligns = [];
             if (count($table_rows) >= 2 && count($table_rows[0]) === count($table_rows[1])) {
-                $sep_row = $table_rows[1];
-                $is_separator = true;
-                foreach ($sep_row as $cell) {
-                    $trimmed = trim($cell);
-                    if (!preg_match('/^:?-{3,}:?$/', $trimmed)) {
-                        $is_separator = false;
-                        break;
-                    }
-                    if (preg_match('/^:-{3,}:$/', $trimmed)) {
-                        $aligns[] = 'center';
-                    } elseif (preg_match('/^-{3,}:$/', $trimmed)) {
-                        $aligns[] = 'right';
-                    } else {
-                        $aligns[] = 'left';
-                    }
+                $aligns = kona3markdown_parser_tableSeparatorAligns($table_rows[1]);
+                $is_separator = ($aligns !== null);
+                if (!$is_separator) {
+                    $aligns = [];
                 }
             }
 
@@ -622,18 +612,35 @@ function kona3markdown_parser_tryTable(&$text, $eol, &$tokens)
     return true;
 }
 
+// 表組みセパレータ行の判定と align 決定 (#428 R5 で parse/render から一本化)
+// セパレータ行のセル配列を受け取り、全セルがセパレータなら align の配列を、
+// そうでなければ null を返す。空配列なら null。
+function kona3markdown_parser_tableSeparatorAligns($cells)
+{
+    if (count($cells) == 0) {
+        return null;
+    }
+    $aligns = [];
+    foreach ($cells as $cell) {
+        $trimmed = trim($cell);
+        if (!preg_match('/^:?-{3,}:?$/', $trimmed)) {
+            return null;
+        }
+        if (preg_match('/^:-{3,}:$/', $trimmed)) {
+            $aligns[] = 'center';
+        } elseif (preg_match('/^-{3,}:$/', $trimmed)) {
+            $aligns[] = 'right';
+        } else {
+            $aligns[] = 'left';
+        }
+    }
+    return $aligns;
+}
+
 function kona3markdown_parser_isTableSeparatorRow($line)
 {
     $cells = kona3markdown_parser_splitTableRow($line);
-    if (count($cells) == 0) {
-        return false;
-    }
-    foreach ($cells as $cell) {
-        if (!preg_match('/^:?-{3,}:?$/', trim($cell))) {
-            return false;
-        }
-    }
-    return true;
+    return kona3markdown_parser_tableSeparatorAligns($cells) !== null;
 }
 
 function kona3markdown_parser_hasUnescapedPipe($line)
