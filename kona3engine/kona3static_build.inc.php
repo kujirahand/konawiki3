@@ -223,24 +223,6 @@ function kona3static_saveManifest($manifest)
 }
 
 /**
- * 出力先からの相対パスとして安全か (絶対パス・`..`・空の階層を含まない)
- * マニフェストの値は改ざんや破損があり得るため、削除の前にも通す
- */
-function kona3static_isSafeRelPath($rel)
-{
-    if (!is_string($rel) || $rel === '' || $rel[0] === '/' || strpos($rel, "\0") !== false
-        || strpos($rel, '\\') !== false) {
-        return false;
-    }
-    foreach (explode('/', $rel) as $seg) {
-        if ($seg === '' || $seg === '.' || $seg === '..') {
-            return false;
-        }
-    }
-    return true;
-}
-
-/**
  * 出力先の配下にある通常ファイルを安全に削除する
  * 相対パスが不正、または途中の階層にシンボリックリンクがあるものは削除しない
  * @return bool 削除した
@@ -597,12 +579,7 @@ function kona3static_renderForBuild($wikiName)
     } catch (Kona3StaticRedirectException $e) {
         return kona3static_relativizeHtml(kona3static_redirectHtml($e->target), $rel);
     }
-    $dynamic = kona3static_findDynamicLinks($html);
-    if (count($dynamic) > 0) {
-        throw new Kona3StaticException(
-            "Dynamic links remain in `$wikiName`: " . implode(', ', array_slice($dynamic, 0, 5))
-        );
-    }
+    kona3static_checkNoDynamicLinks($html, $wikiName); // #428 R3: 検査を共通化
     // 書き出すHTMLでは、CSS・リンクをそのページからの相対URLにする (#287)
     return kona3static_relativizeHtml($html, $rel);
 }
