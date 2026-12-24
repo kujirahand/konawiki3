@@ -171,13 +171,6 @@ function kona3plugins_ref_file_url($page, $url) {
         }
     }
 
-    /*
-    // default data
-    $f = kona3getWikiFile($url, false);
-    if (file_exists($f)) {
-        $url = kona3getWikiUrl($url);
-    }
-    */
     return '';
 }
 
