@@ -22,6 +22,7 @@ if (!defined('KONA3_PAGE_NAME_MAX_SEGMENT_BYTES')) {
 }
 // --------------------------------------------------------------
 require_once __DIR__ . '/kona3login.inc.php';
+require_once __DIR__ . '/kona3upload.inc.php';
 // --------------------------------------------------------------
 // param
 function kona3param($key, $def = NULL)

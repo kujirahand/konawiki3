@@ -1,6 +1,7 @@
 <?php
 // action : attach file
 require_once __DIR__.'/show.inc.php';
+require_once dirname(__DIR__) . '/kona3upload.inc.php';
 
 function kona3_action_attach() {
     global $kona3conf;
@@ -52,8 +53,10 @@ function kona3_action_attach() {
             kona3error('ファイル名の未指定', 'ファイル名が未指定です'); exit;
         }
         // check name
-        $name = basename($name);
-        $name = preg_replace('#[\'\"\<\>\\/\:\;\*\?\|\=\s]#', '_', $name);
+        $name = kona3upload_sanitize_name($name);
+        if ($name == '') {
+            kona3error('ファイル名の未指定', 'ファイル名が未指定です'); exit;
+        }
         // savefile
         $savefile = $savedir.'/'.$name;
         $p = pathinfo($savefile);
@@ -68,7 +71,7 @@ function kona3_action_attach() {
         }
         $allow_ext = $kona3conf['allow_upload_ext'];
         $allow_ext_a = explode(';', $allow_ext);
-        if (!in_array($ext, $allow_ext_a)) {
+        if (!kona3upload_is_allowed_ext($ext)) {
             kona3error(
                 "アップロードエラー", 
                 "設定よりアップロード可能なのは次の形式です。<br>".
@@ -77,15 +80,10 @@ function kona3_action_attach() {
             exit;
         }
 
-        // check double
-        if (file_exists($savefile)) {
-            $org = $savefile;     
-            for ($i = 1; $i < 200; $i++) {
-                $savefile = str_replace('.'.$ext, '', $org);
-                $savefile .= "_{$i}.{$ext}";
-                if (file_exists($savefile)) continue;
-                break;
-            }
+        // check double (共通の連番付け、issue #428 R2)
+        $savefile = kona3upload_unique_path($savedir, basename($savefile));
+        if ($savefile === '') {
+            kona3error("アップロードエラー", "同名のファイルが多すぎます。"); exit;
         }
 
         $name = basename($savefile);
