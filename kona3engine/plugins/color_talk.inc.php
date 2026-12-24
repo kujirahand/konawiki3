@@ -43,7 +43,7 @@ function kona3plugins_color_talk_execute($args) {
     $lines = explode("\n", $body);
     $result = '';
     foreach ($lines as $line) {
-        $line = htmlspecialchars(trim($line), ENT_QUOTES);
+        $line = kona3htmlspecialchars(trim($line));
         // 行の先頭が「書式:」の形式であれば、その行に対応する色を適用
         if (preg_match('/^-?\s*(\w+):\s*(.+)$/', $line, $matches)) {
             $format = $matches[1];

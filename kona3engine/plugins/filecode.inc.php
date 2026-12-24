@@ -81,7 +81,7 @@ function kona3plugins_filecode_execute($args) {
       $omit_tail = true;
     }
   }
-  $name_ = htmlspecialchars($name, ENT_QUOTES);
+  $name_ = kona3htmlspecialchars($name);
   if ($lineno_from > 0) {
     $name_ .= " (lineno=$lineno_from-$lineno_to)";
   }
@@ -215,7 +215,7 @@ function kona3plugins_filecode_tokenize($txt, $lang) {
   $re = '~(?<c>'.$comment.')|(?<s>'.$string.')|(?<d>'.$deco.')|(?<r>'.$regex.')'.
         '|(?<n>\b0[xX][0-9a-fA-F_]+\b|\b\d[\d_]*(?:\.\d+)?(?:[eE][+-]?\d+)?\b)'.
         '|(?<w>[A-Za-z_$][\w$]*)(?<p>(?=\())?|(?<o>[^\w"\'`#\/@$\s]+|\s+|.)~su';
-  $esc = function ($t) { return htmlspecialchars($t, ENT_QUOTES); };
+  $esc = function ($t) { return kona3htmlspecialchars($t); };
   $out = preg_replace_callback($re, function ($m) use ($esc, $kw_set, $bi_set) {
     if (isset($m['r']) && $m['r'] !== '') {
       $body = ltrim($m['r']);

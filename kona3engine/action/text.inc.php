@@ -5,7 +5,7 @@ function kona3_action_text() {
     // チェック
     global $kona3conf;
     $page = $kona3conf["page"];
-    $page_h = htmlspecialchars($page);
+    $page_h = kona3htmlspecialchars($page);
   
     // check login
     kona3show_check_private($page);

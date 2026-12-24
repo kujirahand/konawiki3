@@ -42,7 +42,7 @@ function kona3plugins_sakuramml_execute($params)
     $args = [
         "sakura_version" => $sakura_version,
         "pid" => $pid,
-        "mml" => htmlspecialchars($mml),
+        "mml" => kona3htmlspecialchars($mml),
         "rows" => $rows,
     ];
     if ($pid == 1) { // 初回のみヘッダを表示

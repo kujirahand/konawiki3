@@ -9,7 +9,7 @@ function kona3plugins_mathjax_execute($args)
 {
   $text = array_shift($args);
   kona3plugins_mathjax_include();
-  $text = htmlspecialchars($text, ENT_QUOTES);
+  $text = kona3htmlspecialchars($text);
   return "<div class='mathjax'>$$$$ {$text} $$$$</div>";
 }
 

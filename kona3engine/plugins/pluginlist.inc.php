@@ -58,14 +58,14 @@ function kona3__get_pluginlist() {
         if (strpos($f, KONA3_DIR_DATA.'/.plugins/') === 0) {
             $url = '#'; // ローカルプラグイン
         } else {
-            $url = htmlspecialchars("$GITHUB_PLUGIN_URL/$base_url");
+            $url = kona3htmlspecialchars("$GITHUB_PLUGIN_URL/$base_url");
         }
         $txt = file_exists($f) ? file_get_contents($f) : '';
         $descript = '?';
         if (preg_match('#\/\*\* (.+)#', $txt, $m)) {
             $s = $m[1];
             $s = preg_replace('#\*\/\s*$#', '', $s);
-            $descript = htmlspecialchars($s, ENT_QUOTES);
+            $descript = kona3htmlspecialchars($s);
         }
         $index .= "<li><a href='{$url}'>$pname2</a> --- {$descript}</li>";
     }

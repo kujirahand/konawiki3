@@ -304,7 +304,7 @@ function kona3edit_checkEditToken($page, $i_mode)
         $label = lang('Edit');
         $edit_token = kona3_getEditToken("edit_token", TRUE);
         $url = kona3getPageURL($page, 'edit', '');
-        $page_html = htmlspecialchars($page, ENT_QUOTES);
+        $page_html = kona3htmlspecialchars($page);
         $label_page = "$label &gt; $page_html";
         $msg = lang('Invalid edit token.');
         if ($stashed) {

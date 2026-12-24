@@ -24,11 +24,11 @@ function kona3plugins_textarea_execute($args) {
     if (!preg_match('#^(\w+?)\=(.+)$#', $s, $m)) continue;
     list($match, $key, $val) = $m;
     if ($key == "id") {
-      $id = 'id="'.htmlspecialchars($val, ENT_QUOTES).'"';
+      $id = 'id="'.kona3htmlspecialchars($val).'"';
       continue;
     }
     if ($key == "class") {
-      $class = 'class="'.htmlspecialchars($val, ENT_QUOTES).'"';
+      $class = 'class="'.kona3htmlspecialchars($val).'"';
       $type = $val;
       continue;
     }
@@ -42,11 +42,11 @@ function kona3plugins_textarea_execute($args) {
     }
   }
   if ($class != '') { 
-    $class = htmlspecialchars($class, ENT_QUOTES);
+    $class = kona3htmlspecialchars($class);
     $class = "class=\"$class\"";
   }
   
-  $textEnc = htmlspecialchars($text);
+  $textEnc = kona3htmlspecialchars($text);
   $html = "<div><textarea $id $class rows='$rows' cols='$cols'>{$textEnc}</textarea></div>";
   return $html; 
 }

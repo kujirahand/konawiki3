@@ -28,7 +28,7 @@ EOS;
     $domid = "kona3qrcode-".$kona3conf[$plugkey];
     $head = "";
   }
-  $textH = htmlspecialchars($text, ENT_QUOTES);
+  $textH = kona3htmlspecialchars($text);
   if (substr($textH, 0, 4) == "http") {
     $textH = "<a href=\"$textH\" target=\"_new\">$textH</a>";
   }

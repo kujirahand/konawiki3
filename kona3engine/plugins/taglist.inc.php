@@ -19,8 +19,8 @@ function kona3plugins_taglist_execute($args) {
                '<form method="post" action="' . $action_url . '" style="display: inline;">' .
                '<input type="hidden" name="name" value="tags">' .
                '<input type="hidden" name="mode" value="update">' .
-               '<input type="hidden" name="edit_token" value="' . htmlspecialchars($edit_token) . '">' .
-               '<button type="submit" class="pure-button button-secondary" style="padding: 2px 6px; font-size: 11px;">🔄 ' . htmlspecialchars($label) . '</button>' .
+               '<input type="hidden" name="edit_token" value="' . kona3htmlspecialchars($edit_token) . '">' .
+               '<button type="submit" class="pure-button button-secondary" style="padding: 2px 6px; font-size: 11px;">🔄 ' . kona3htmlspecialchars($label) . '</button>' .
                '</form>' .
                '</span>';
     }
@@ -40,7 +40,7 @@ function kona3plugins_taglist_execute($args) {
     foreach ($all_tags as $tag) {
         $pages = kona3tags_load($tag);
         $count = count($pages);
-        $tag_h = htmlspecialchars($tag);
+        $tag_h = kona3htmlspecialchars($tag);
         $url = kona3getPageURL($page, 'plugin', '', 'name=tags&tag=' . urlencode($tag));
         
         $html .= '<span class="tag-item">';

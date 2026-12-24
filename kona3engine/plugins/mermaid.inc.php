@@ -265,7 +265,7 @@ function kona3plugins_mermaid_execute($args)
     }
     $head = '';
     //
-    $text_html = htmlspecialchars($text);
+    $text_html = kona3htmlspecialchars($text);
     $plugkey = "plugins.mermaid.init";
     if (empty($kona3conf[$plugkey])) {
         $kona3conf[$plugkey] = 1;
@@ -360,7 +360,7 @@ EOS;
             $full_svg = $paths['full_svg'];
             $full_mmd = $paths['full_mmd'];
             $url_svg = kona3plugins_mermaid_get_data_url($full_svg);
-            $url_svg_html = htmlspecialchars($url_svg, ENT_QUOTES);
+            $url_svg_html = kona3htmlspecialchars($url_svg);
             $svg_link .= "<span><a href=\"{$url_svg_html}\" target=\"_blank\">(↓svg)</a></span>\n";
             if (kona3isLogin()) {
                 kona3plugins_mermaid_write_source($full_mmd, $text);
@@ -368,14 +368,14 @@ EOS;
             $update = kona3plugins_mermaid_needs_regenerate($full_mmd, $full_svg);
             if ($update && kona3isLogin()) {
                 $ajax_url = kona3getPageURL($page, "mermaid_ajax", "", kona3getURLParams(['file' => $filename]));
-                $ajax_url_html = htmlspecialchars($ajax_url, ENT_QUOTES);
-                $edit_token = htmlspecialchars(kona3_getEditToken('mermaid_svg'), ENT_QUOTES);
+                $ajax_url_html = kona3htmlspecialchars($ajax_url);
+                $edit_token = kona3htmlspecialchars(kona3_getEditToken('mermaid_svg'));
                 $ajax_attr = " data-save-url=\"{$ajax_url_html}\" data-edit-token=\"{$edit_token}\"";
                 $ajax_status = "<span class=\"mermaid-ajax-status\">SVG保存待ち</span>";
             }
         }
     }
-    $caption_html = htmlspecialchars($caption, ENT_QUOTES);
+    $caption_html = kona3htmlspecialchars($caption);
     $body = <<<EOS
 <!-- mermaid -->
 <div class="svg kona3-mermaid-async"{$ajax_attr}>

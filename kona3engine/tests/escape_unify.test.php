@@ -13,6 +13,11 @@ test_eq(__LINE__, kona3htmlspecialchars(['a' => 1]), '{&quot;a&quot;:1}', '配�
 test_eq(__LINE__, kona3htmlspecialchars(42), '42', '数値は文字列になる');
 test_eq(__LINE__, kona3htmlspecialchars(null), '', 'null は空文字列');
 
+// 不正な UTF-8 列は空文字列にならず U+FFFD へ置換される (ENT_SUBSTITUTE)
+test_eq(__LINE__, kona3htmlspecialchars("a\xC3\x28b"), "a\xEF\xBF\xBD(b", '不正な UTF-8 列は空文字列ではなく置換文字になる');
+// フラグなし htmlspecialchars() との一致 (PHP 8.1 以降はフラグなしでも ENT_SUBSTITUTE 相当の挙動になる前提)
+test_eq(__LINE__, kona3htmlspecialchars("a\xC3\x28b"), htmlspecialchars("a\xC3\x28b"), '不正な UTF-8 列でフラグなし htmlspecialchars() と一致する (PHP 8.1 以降)');
+
 // kona3text2html との違い
 test_eq(__LINE__, kona3htmlspecialchars('é'), 'é', 'kona3htmlspecialchars は UTF-8 の非 ASCII 文字をそのまま残す');
 test_eq(__LINE__, kona3text2html('é'), '&eacute;', 'kona3text2html (htmlentities) は非 ASCII 文字を実体参照にする');
