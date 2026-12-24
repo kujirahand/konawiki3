@@ -137,70 +137,13 @@ function kona3markdown_parser_parse($text)
             $tokens[] = kona3markdown_parser_plugins($text, '#');
             continue;
         }
-        // TITLE (Standard Markdown)
-        if ($c == "#") {
-            $level = kona3markdown_parser_count_level($text, $c);
-            kona3markdown_parser_skipSpace($text);
-            $tokens[] = array("cmd"=>"*", "text"=>kona3markdown_parser_token($text, $eol), "level"=>$level);
-            kona3markdown_parser_skipEOL($text);
+        // TITLE
+        if (kona3markdown_parser_tryHeading($text, $c, $eol, $ja_headers, $tokens, $level)) {
             continue;
         }
-        // TITLE (Japanese Mode)
-        else if (isset($ja_headers[$c])) {
-            $level = $ja_headers[$c];
-            kona3markdown_parser_getchar($text);
-            kona3markdown_parser_skipSpace($text);
-            $tokens[] = array("cmd"=>"*", "text"=>kona3markdown_parser_token($text, $eol), "level"=>$level);
-            kona3markdown_parser_skipEOL($text);
+        // LIST
+        if (kona3markdown_parser_tryList($text, $c, $c2, $eol, $tokens, $level)) {
             continue;
-        }
-        // LIST <ul>
-        if ($c == '-' || $c2 == '* ' || $c == KONA3_MD_UL_MARK) {
-            // hr
-            if ($c == '-' && preg_match('#^(-{5,})\n#', $text, $m)) {
-                $text = substr($text, strlen($m[0]));
-                kona3markdown_parser_skipEOL($text);
-                $tokens[] = array("cmd"=>"hr", "text"=>"", "level"=>$level);
-            } else {
-                if ($c == KONA3_MD_UL_MARK) {
-                    $level = kona3markdown_parser_count_level($text, KONA3_MD_UL_MARK);
-                } else {
-                    $text = mb_substr($text, 1);
-                    $level = 1;
-                }
-                kona3markdown_parser_skipSpace($text);
-                $tokens[] = array("cmd"=>"-", "text"=>kona3markdown_parser_token($text, $eol), "level"=>$level);
-            }
-        }
-        // LIST <ol>
-        else if ($c == "+") {
-            $text = mb_substr($text, 1);
-            kona3markdown_parser_skipSpace($text);
-            $tokens[] = array("cmd"=>"+", "text"=>kona3markdown_parser_token($text, $eol), "level"=>1);
-        }
-        else if ($c == ' ') {
-            // indent + list
-            if (preg_match('#^(\s{1,})\-#', $text, $m)) {
-                $text = mb_substr($text, mb_strlen($m[0]));
-                $level = intval(strlen($m[1]) / 2) + 1;
-                $tokens[] = array("cmd"=>"-", "text"=>kona3markdown_parser_token($text, $eol), "level"=>$level);
-            }
-            else if (preg_match('#^(\s{1,})\+#', $text, $m)) {
-                $text = substr($text, strlen($m[0]));
-                $level = intval(strlen($m[1]) / 2) + 1;
-                $tokens[] = array("cmd"=>"+", "text"=>kona3markdown_parser_token($text, $eol), "level"=>$level);
-            }
-            else {
-                // skip
-                kona3markdown_parser_skipSpace($text);
-                continue;
-            }
-        }
-        // 1. 2. 3. ...
-        else if (is_numeric($c) && preg_match('#^(\d+)\.#', $text, $m)) {
-            $level = 1;
-            kona3markdown_parser_skipSpace($text);
-            $tokens[] = array("cmd"=>"-", "text"=>kona3markdown_parser_token($text, $eol), "level"=>$level);
         }
         // TABLE
         else if (kona3markdown_parser_tryTable($text, $eol, $tokens)) {
@@ -267,6 +210,92 @@ function kona3markdown_parser_parse($text)
         }
     }
     return $tokens;
+}
+
+/**
+ * Parse a heading line (Standard Markdown "#" or Japanese mode marks).
+ * Returns TRUE if the line was a heading and has been consumed.
+ */
+function kona3markdown_parser_tryHeading(&$text, $c, $eol, $ja_headers, &$tokens, &$level)
+{
+    // TITLE (Standard Markdown)
+    if ($c == "#") {
+        $level = kona3markdown_parser_count_level($text, $c);
+        kona3markdown_parser_skipSpace($text);
+        $tokens[] = array("cmd"=>"*", "text"=>kona3markdown_parser_token($text, $eol), "level"=>$level);
+        kona3markdown_parser_skipEOL($text);
+        return TRUE;
+    }
+    // TITLE (Japanese Mode)
+    else if (isset($ja_headers[$c])) {
+        $level = $ja_headers[$c];
+        kona3markdown_parser_getchar($text);
+        kona3markdown_parser_skipSpace($text);
+        $tokens[] = array("cmd"=>"*", "text"=>kona3markdown_parser_token($text, $eol), "level"=>$level);
+        kona3markdown_parser_skipEOL($text);
+        return TRUE;
+    }
+    return FALSE;
+}
+
+/**
+ * Parse a list line (ul, ol, indented list, "1." numbered list) or a hr.
+ * Returns TRUE if the line was consumed.
+ */
+function kona3markdown_parser_tryList(&$text, $c, $c2, $eol, &$tokens, &$level)
+{
+    // LIST <ul>
+    if ($c == '-' || $c2 == '* ' || $c == KONA3_MD_UL_MARK) {
+        // hr
+        if ($c == '-' && preg_match('#^(-{5,})\n#', $text, $m)) {
+            $text = substr($text, strlen($m[0]));
+            kona3markdown_parser_skipEOL($text);
+            $tokens[] = array("cmd"=>"hr", "text"=>"", "level"=>$level);
+        } else {
+            if ($c == KONA3_MD_UL_MARK) {
+                $level = kona3markdown_parser_count_level($text, KONA3_MD_UL_MARK);
+            } else {
+                $text = mb_substr($text, 1);
+                $level = 1;
+            }
+            kona3markdown_parser_skipSpace($text);
+            $tokens[] = array("cmd"=>"-", "text"=>kona3markdown_parser_token($text, $eol), "level"=>$level);
+        }
+    }
+    // LIST <ol>
+    else if ($c == "+") {
+        $text = mb_substr($text, 1);
+        kona3markdown_parser_skipSpace($text);
+        $tokens[] = array("cmd"=>"+", "text"=>kona3markdown_parser_token($text, $eol), "level"=>1);
+    }
+    else if ($c == ' ') {
+        // indent + list
+        if (preg_match('#^(\s{1,})\-#', $text, $m)) {
+            $text = mb_substr($text, mb_strlen($m[0]));
+            $level = intval(strlen($m[1]) / 2) + 1;
+            $tokens[] = array("cmd"=>"-", "text"=>kona3markdown_parser_token($text, $eol), "level"=>$level);
+        }
+        else if (preg_match('#^(\s{1,})\+#', $text, $m)) {
+            $text = substr($text, strlen($m[0]));
+            $level = intval(strlen($m[1]) / 2) + 1;
+            $tokens[] = array("cmd"=>"+", "text"=>kona3markdown_parser_token($text, $eol), "level"=>$level);
+        }
+        else {
+            // skip
+            kona3markdown_parser_skipSpace($text);
+            return TRUE;
+        }
+    }
+    // 1. 2. 3. ...
+    else if (is_numeric($c) && preg_match('#^(\d+)\.#', $text, $m)) {
+        $level = 1;
+        kona3markdown_parser_skipSpace($text);
+        $tokens[] = array("cmd"=>"-", "text"=>kona3markdown_parser_token($text, $eol), "level"=>$level);
+    }
+    else {
+        return FALSE;
+    }
+    return TRUE;
 }
 
 /**
