@@ -59,7 +59,7 @@ function kona3plugins_recent_render_item($page, $mtime, $title, $require_live)
             return NULL;
         }
     }
-    $url = htmlspecialchars(kona3getPageURL($page), ENT_QUOTES);
+    $url = kona3htmlspecialchars(kona3getPageURL($page));
     $page_h = kona3text2html($page);
     $mtime_h = kona3date($mtime);
     if ($title) {
@@ -72,7 +72,7 @@ function kona3plugins_recent_render_item($page, $mtime, $title, $require_live)
         if (mb_strlen($line) > 70) {
             $line = mb_strimwidth($line, 0, 70, "...");
         }
-        $page_h = htmlspecialchars($line, ENT_QUOTES);
+        $page_h = kona3htmlspecialchars($line);
     }
     return "<li><a href='$url'>$page_h $mtime_h</a></li>";
 }

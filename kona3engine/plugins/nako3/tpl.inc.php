@@ -24,7 +24,7 @@ function nako3_template($tpl_file, $values) {
           $val = $val ? "true" : "false";
         }
         if ($enc) {
-          $val = htmlspecialchars($val);
+          $val = kona3htmlspecialchars($val);
         }
       } else {
         $val = "{{$key}}";

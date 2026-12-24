@@ -42,20 +42,20 @@ function kona3plugins_tags_getTags($tag, $sort = 'mtime', $limit = 30) {
   
   $code = "";
   if ($valid_pages && count($valid_pages) > 0) {
-    $tag_h = htmlspecialchars($tag);
+    $tag_h = kona3htmlspecialchars($tag);
     $code .= "<div class='kona3-tags-list'>\n";
     $code .= "<h3>🏷️ Tag: {$tag_h}</h3>\n";
     $code .= "<ul>";
     foreach ($valid_pages as $p) {
       $page = $p['page'];
-      $page_h = htmlspecialchars($page);
+      $page_h = kona3htmlspecialchars($page);
       $url = kona3getPageURL($page);
       $code .= "<li><a href='$url'>{$page_h}</a></li>\n";
     }
     $code .= "</ul>\n";
     $code .= "</div>\n";
   } else {
-    $tag_h = htmlspecialchars($tag);
+    $tag_h = kona3htmlspecialchars($tag);
     $code = "<div class='kona3-tags-list'><p>タグ「{$tag_h}」が設定されているページはありません。</p></div>";
   }
   return $code;
@@ -98,7 +98,7 @@ function kona3plugins_tags_action() {
   }
 
   $tag = kona3param('tag', '');
-  $tag_h = htmlspecialchars($tag);
+  $tag_h = kona3htmlspecialchars($tag);
   $code = kona3plugins_tags_getTags($tag, 'mtime', 300);
   kona3showMessage("Tag: $tag_h", $code, 'white.html');
 }

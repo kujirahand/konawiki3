@@ -52,7 +52,7 @@ function kona3_action_new() {
     if ($m == "") { continue; }
     $edit_token = kona3_getEditToken($m, FALSE);
     $url = kona3getPageURL($m, "edit", "", "edit_token=$edit_token");
-    $label = htmlspecialchars($m, ENT_QUOTES);
+    $label = kona3htmlspecialchars($m);
     $hint_list .= "<li><a href='$url'>$label</a></li>\n";
   }
 

@@ -30,7 +30,7 @@ function kona3plugins_include_execute($args) {
     if ($b) {
       $txtlist[] = $html;
     } else {
-      $name_esc = htmlspecialchars($name);
+      $name_esc = kona3htmlspecialchars($name);
       $txtlist[] = "<div class='kona3plugins_include_error'>Error: $name_esc is not found.</div>";
     }
   }

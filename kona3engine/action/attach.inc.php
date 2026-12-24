@@ -99,7 +99,7 @@ function kona3_action_attach() {
     foreach ($fs as $f) {
         if (!is_file($f)) continue;
         $fn = substr($f, strlen($savedir) + 1);
-        $htm .= "<li>".htmlspecialchars($fn)."</li>";
+        $htm .= "<li>".kona3htmlspecialchars($fn)."</li>";
     }
     
     // show form

@@ -49,7 +49,7 @@ function kona3_action_update_page_history()
         . "</form>\n";
     echo "========================\n\n";
 
-    echo "データディレクトリ: ".htmlspecialchars($data_dir)."\n";
+    echo "データディレクトリ: ".kona3htmlspecialchars($data_dir)."\n";
 
     // clearパラメータのチェック (POSTのみ受け付ける, #325)
     // 全削除は取り消せないため、CSRFトークンなしでは実行しない (#324)

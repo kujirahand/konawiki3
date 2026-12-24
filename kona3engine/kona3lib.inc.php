@@ -749,6 +749,8 @@ function kona3text2html($text)
     return htmlentities($text, ENT_QUOTES, 'UTF-8');
 }
 
+// 不正な UTF-8 列は空文字列にせず U+FFFD へ置換する (ENT_SUBSTITUTE)。
+// 有効な UTF-8 では従来と出力は変わらない。
 function kona3htmlspecialchars($text)
 {
     if (is_array($text)) {
@@ -763,7 +765,7 @@ function kona3htmlspecialchars($text)
     } else if (is_resource($text)) {
         $text = '[Resource]';
     }
-    return htmlspecialchars((string)$text, ENT_QUOTES, 'UTF-8');
+    return htmlspecialchars((string)$text, ENT_QUOTES | ENT_SUBSTITUTE, 'UTF-8');
 }
 
 // filename to wikiname
