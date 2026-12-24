@@ -1194,15 +1194,12 @@ function kona3static_handleRequest($mode)
     if (!kona3_checkEditToken('edit_token')) {
         throw new Kona3StaticException(lang('Invalid Token'));
     }
-    $h = function ($s) {
-        return htmlspecialchars((string)$s, ENT_QUOTES, 'UTF-8');
-    };
     if ($mode === 'purge') {
         if (!kona3static_hasOutput()) {
             throw new Kona3StaticException('No static output is recorded.');
         }
         $n = kona3static_purge();
-        return '<p>' . $h(sprintf(lang('%d files removed.'), $n)) . '</p>';
+        return '<p>' . kona3htmlspecialchars(sprintf(lang('%d files removed.'), $n)) . '</p>';
     }
     if ($mode !== 'build' && $mode !== 'full') {
         throw new Kona3StaticException('Invalid mode.');
@@ -1211,7 +1208,7 @@ function kona3static_handleRequest($mode)
         throw new Kona3StaticException('Static output is disabled.');
     }
     $r = kona3static_buildAll(['full' => ($mode === 'full')]);
-    $html = '<p>' . $h(sprintf(
+    $html = '<p>' . kona3htmlspecialchars(sprintf(
         lang('Generated: %d, Skipped: %d, Removed: %d, Errors: %d'),
         $r['pages'],
         $r['skipped'],
@@ -1220,9 +1217,9 @@ function kona3static_handleRequest($mode)
     )) . '</p>';
     foreach ([['warnings', 'Warnings'], ['errors', 'Errors']] as $g) {
         if (count($r[$g[0]]) > 0) {
-            $html .= '<h4>' . $h(lang($g[1])) . '</h4><ul>';
+            $html .= '<h4>' . kona3htmlspecialchars(lang($g[1])) . '</h4><ul>';
             foreach ($r[$g[0]] as $line) {
-                $html .= '<li>' . $h($line) . '</li>';
+                $html .= '<li>' . kona3htmlspecialchars($line) . '</li>';
             }
             $html .= '</ul>';
         }

@@ -187,13 +187,10 @@ function kona3getSiteNavHTML($variant, $page)
     if (count($links) === 0) {
         return '';
     }
-    $h = function ($s) {
-        return htmlspecialchars((string)$s, ENT_QUOTES, 'UTF-8');
-    };
     $items = '';
     foreach ($links as $link) {
-        $href = $h($link['href']);
-        $label = $h($link['label']);
+        $href = kona3htmlspecialchars($link['href']);
+        $label = kona3htmlspecialchars($link['label']);
         if ($variant === 'tabs') {
             if ($link['active']) {
                 $items .= "    <li class=\"is-active\"><a href=\"{$href}\" aria-current=\"page\">{$label}</a></li>\n";
@@ -207,11 +204,11 @@ function kona3getSiteNavHTML($variant, $page)
         }
     }
     if ($variant === 'tabs') {
-        $aria = $h(lang('Site Navigation'));
+        $aria = kona3htmlspecialchars(lang('Site Navigation'));
         return "<nav id=\"kona3_sitenav\" class=\"kona3-sitenav\" aria-label=\"{$aria}\">\n" .
             "  <ul>\n{$items}  </ul>\n</nav>\n";
     }
-    $aria = $h(lang('Site Links'));
+    $aria = kona3htmlspecialchars(lang('Site Links'));
     return "<nav class=\"kona3-footer-nav\" aria-label=\"{$aria}\">\n" .
         "  <ul>{$items}</ul>\n</nav>\n";
 }
