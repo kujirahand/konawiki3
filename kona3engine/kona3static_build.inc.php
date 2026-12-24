@@ -785,18 +785,8 @@ function kona3static_buildAll($options = [])
     }
 }
 
-function kona3static_buildLocked($outdir, $options, $depth = 0)
+function kona3static_makeBuildPlan(&$result)
 {
-    global $kona3conf;
-    $old = kona3static_loadManifest($outdir);
-    $result = ['pages' => 0, 'skipped' => 0, 'failed' => 0, 'assets' => 0, 'deleted' => 0, 'errors' => [], 'warnings' => []];
-    $full = !empty($options['full']);
-
-    // pending を取り込む (12.7)。取り込んだページは mtime に関わらず再生成する
-    $pendingFiles = kona3static_takePending();
-    $pendingSet = array_flip(kona3static_readPending($pendingFiles));
-
-    // 公開対象を列挙し、物理パスを計算して衝突を検出する (何も書く前に中止できる)
     $scan = kona3static_scanData();
     $plan = [];      // Wiki名 => 出力パス
     $keys = [];      // 衝突キー => [名前...]
@@ -852,25 +842,12 @@ function kona3static_buildLocked($outdir, $options, $depth = 0)
             throw new Kona3StaticException('Output path collision: ' . implode(' / ', $labels));
         }
     }
+    return [$scan, $plan, $attachPlan, $assetPlan, $indexFiles, $sitemap];
+}
 
-    // 全体の入力が変わっていれば全ページを再生成する。先に全ページを stale にして保存し、
-    // 途中で失敗・中断しても次回の生成で再試行されるようにする (12.3)
-    $inputs = kona3static_currentInputs($scan, $assetPlan);
-    $inputsChanged = $full || json_encode($inputs) !== json_encode($old['inputs']);
-    if ($inputsChanged && count($old['pages']) > 0) {
-        foreach ($old['pages'] as $n => $_) {
-            $old['pages'][$n]['state'] = 'stale';
-        }
-        $staleManifest = $old;
-        $staleManifest['inputs'] = $old['inputs'];
-        kona3static_saveManifest($staleManifest);
-    }
-
-    $state = ['outdir' => $outdir, 'old' => $old, 'dirs' => $old['dirs'], 'adopt' => !empty($options['adopt'])];
-    $new = kona3static_emptyManifest($outdir);
-    $new['built_at'] = $old['built_at'];
-    $new['inputs'] = $old['inputs'];
-
+function kona3static_buildPages(&$state, $scan, $plan, $old, $inputsChanged, $pendingSet, $sitemap, &$new, &$result)
+{
+    $outdir = $state['outdir'];
     // ページ
     $sitemapEntries = [];
     foreach ($plan as $name => $rel) {
@@ -913,7 +890,11 @@ function kona3static_buildLocked($outdir, $options, $depth = 0)
             }
         }
     }
+    return $sitemapEntries;
+}
 
+function kona3static_buildAssets(&$state, $assetPlan, $attachPlan, $indexFiles, $sitemap, $sitemapEntries, $old, $inputsChanged, $outdir, &$new, &$result)
+{
     // アセット・添付ファイル (ソースが新しいものだけコピーする)・404.html・sitemap.xml
     foreach ($assetPlan + $attachPlan as $rel => $abs) {
         $target = $outdir . '/' . $rel;
@@ -964,7 +945,10 @@ function kona3static_buildLocked($outdir, $options, $depth = 0)
             }
         }
     }
+}
 
+function kona3static_cleanupOutputs($outdir, &$state, $old, $new, &$result)
+{
     // 今回の対象から外れた旧出力を削除する (マニフェストに記録済みのものだけ)
     $keep = [];
     foreach ($new['pages'] as $info) {
@@ -989,6 +973,45 @@ function kona3static_buildLocked($outdir, $options, $depth = 0)
         }
     }
     kona3static_removeEmptyDirs($outdir, $state['dirs']);
+}
+
+function kona3static_buildLocked($outdir, $options, $depth = 0)
+{
+    global $kona3conf;
+    $old = kona3static_loadManifest($outdir);
+    $result = ['pages' => 0, 'skipped' => 0, 'failed' => 0, 'assets' => 0, 'deleted' => 0, 'errors' => [], 'warnings' => []];
+    $full = !empty($options['full']);
+
+    // pending を取り込む (12.7)。取り込んだページは mtime に関わらず再生成する
+    $pendingFiles = kona3static_takePending();
+    $pendingSet = array_flip(kona3static_readPending($pendingFiles));
+
+    // 公開対象を列挙し、物理パスを計算して衝突を検出する (何も書く前に中止できる)
+    [$scan, $plan, $attachPlan, $assetPlan, $indexFiles, $sitemap] = kona3static_makeBuildPlan($result);
+
+    // 全体の入力が変わっていれば全ページを再生成する。先に全ページを stale にして保存し、
+    // 途中で失敗・中断しても次回の生成で再試行されるようにする (12.3)
+    $inputs = kona3static_currentInputs($scan, $assetPlan);
+    $inputsChanged = $full || json_encode($inputs) !== json_encode($old['inputs']);
+    if ($inputsChanged && count($old['pages']) > 0) {
+        foreach ($old['pages'] as $n => $_) {
+            $old['pages'][$n]['state'] = 'stale';
+        }
+        $staleManifest = $old;
+        $staleManifest['inputs'] = $old['inputs'];
+        kona3static_saveManifest($staleManifest);
+    }
+
+    $state = ['outdir' => $outdir, 'old' => $old, 'dirs' => $old['dirs'], 'adopt' => !empty($options['adopt'])];
+    $new = kona3static_emptyManifest($outdir);
+    $new['built_at'] = $old['built_at'];
+    $new['inputs'] = $old['inputs'];
+
+    $sitemapEntries = kona3static_buildPages($state, $scan, $plan, $old, $inputsChanged, $pendingSet, $sitemap, $new, $result);
+
+    kona3static_buildAssets($state, $assetPlan, $attachPlan, $indexFiles, $sitemap, $sitemapEntries, $old, $inputsChanged, $outdir, $new, $result);
+
+    kona3static_cleanupOutputs($outdir, $state, $old, $new, $result);
 
     $new['dirs'] = $state['dirs'];
     // 全ページが ok のときだけ、全体の入力の記録を更新する (12.3)
