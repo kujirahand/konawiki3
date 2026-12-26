@@ -26,7 +26,8 @@ test_eq(__LINE__, kona3static_isSafeRelPath('a\\b'), FALSE, 'isSafeRelPath: back
 test_eq(__LINE__, kona3static_isSafeRelPath("a\0b"), FALSE, 'isSafeRelPath: NUL');
 
 // kona3static_writeFile
-$tmp = sys_get_temp_dir() . '/kona3_relpath_' . bin2hex(random_bytes(4));
+// macOS では /var がシンボリックリンクで、出力先として拒否されるため実パスにする
+$tmp = realpath(sys_get_temp_dir()) . '/kona3_relpath_' . bin2hex(random_bytes(4));
 mkdir($tmp, 0777, true);
 $path = kona3static_writeFile($tmp, 'a/b/index.html', 'hello');
 test_eq(__LINE__, file_get_contents($path), 'hello', 'writeFile: normal write');
