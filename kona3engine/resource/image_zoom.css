@@ -31,12 +31,14 @@
     white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
 }
 #kona3-image-zoom-overlay .kona3-zoom-body {
-    flex: 1 1 auto; min-height: 0; display: flex; align-items: center; justify-content: center;
+    /* 画像を縦方向の flex アイテムにして、ヘッダー/フッターを除いた残りの高さまで縮める。
+       (親の高さが未確定だと max-height の % は無効になり、画像がはみ出すため使わない) */
+    flex: 1 1 auto; min-height: 0;
+    display: flex; flex-direction: column; align-items: center; justify-content: center;
 }
 #kona3-image-zoom-overlay .kona3-zoom-body img {
-    max-width: 100%; max-height: 70vh; min-height: 0;
-    /* カードが max-height で縮んだ場合は、画像領域の高さにも連動させる */
-    max-height: min(70vh, 100%);
+    flex: 0 1 auto; min-height: 0; max-width: 100%;
+    width: auto; height: auto;
     object-fit: contain; border-radius: 10px;
 }
 #kona3-image-zoom-overlay .kona3-zoom-caption {
