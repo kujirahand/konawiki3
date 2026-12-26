@@ -5,7 +5,12 @@
  * window.KONA3_ZOOM_LABELS ({download, close}) set by an inline script.
  */
 (() => {
-    const ZOOM_LABELS = window.KONA3_ZOOM_LABELS || { download: 'Image Download', close: 'Image Close' };
+    // このファイルは <head> で読み込まれ、ラベルは本文中のインラインスクリプトで後から設定される。
+    // そのため読み込み時に確定させず、表示する時点で参照する。
+    const getLabel = (key) => {
+        const defaults = { download: 'Download', close: 'Close' };
+        return (window.KONA3_ZOOM_LABELS || {})[key] || defaults[key];
+    };
     let overlay = null;
     let lastTrigger = null; // 開くきっかけになったリンク。閉じたらフォーカスを戻す
     let prevOverflow = '';
@@ -84,8 +89,8 @@
         const cl = document.createElement('button');
         cl.type = 'button';
         cl.className = 'kona3-zoom-close';
-        cl.setAttribute('aria-label', ZOOM_LABELS.close);
-        cl.title = ZOOM_LABELS.close;
+        cl.setAttribute('aria-label', getLabel('close'));
+        cl.title = getLabel('close');
         cl.innerHTML = '<svg viewBox="0 0 20 20" fill="none" stroke-width="2" stroke-linecap="round"><line x1="4" y1="4" x2="16" y2="16"/><line x1="16" y1="4" x2="4" y2="16"/></svg>';
         cl.addEventListener('click', closeFromUI);
         return cl;
@@ -124,11 +129,11 @@
         dl.download = '';
         dl.target = '_blank';
         dl.rel = 'noopener';
-        dl.textContent = ZOOM_LABELS.download;
+        dl.textContent = getLabel('download');
         const cl2 = document.createElement('button');
         cl2.type = 'button';
         cl2.className = 'kona3-zoom-text';
-        cl2.textContent = ZOOM_LABELS.close;
+        cl2.textContent = getLabel('close');
         cl2.addEventListener('click', closeFromUI);
         actions.append(dl, cl2);
         footer.appendChild(actions);

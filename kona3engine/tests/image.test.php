@@ -48,12 +48,16 @@ test_assert(__LINE__, strpos($zoom_js, 'cap.innerHTML') === false, '#image: zoom
 test_assert(__LINE__, strpos($zoom_js, 'title.textContent = fileName(src)') !== false, '#image: zoom title is set via textContent');
 test_assert(__LINE__, strpos($zoom_js, "searchParams.get('f')") !== false, '#image: zoom file name resolves f= query parameter');
 test_assert(__LINE__, strpos($zoom_js, 'touchend') !== false && strpos($zoom_js, 'dy >= 80 &&') !== false, '#image: zoom closes on downward swipe');
-test_assert(__LINE__, strpos($zoom_css, 'max-height: min(70vh, 100%)') !== false, '#image: zoom image height follows card body height');
+// 横長・縦長の画像が欠けないよう、画像は縦方向の flex アイテムとして残りの高さまで縮む
+test_assert(__LINE__, preg_match('/\.kona3-zoom-body \{[^}]*min-height: 0;[^}]*flex-direction: column;/', $zoom_css) === 1, '#image: zoom body is a shrinkable column flexbox');
+test_assert(__LINE__, preg_match('/\.kona3-zoom-body img \{[^}]*flex: 0 1 auto; min-height: 0;[^}]*object-fit: contain;/', $zoom_css) === 1, '#image: zoom image shrinks to fit the card body');
 $css_url = kona3getResourceURL('image_zoom.css', TRUE);
 $js_url = kona3getResourceURL('image_zoom.js', TRUE);
 test_assert(__LINE__, in_array($css_url, $kona3conf['css'], true), '#image: zoom CSS is registered as a resource');
 test_assert(__LINE__, in_array($js_url, $kona3conf['js'], true), '#image: zoom JS is registered as a resource');
 test_assert(__LINE__, strpos($html, 'KONA3_ZOOM_LABELS') !== false, '#image: zoom labels are passed via KONA3_ZOOM_LABELS');
+// JSは<head>で先に読み込まれるため、ラベルは読み込み時ではなく表示時に参照する(英語の既定値で固定されない)
+test_assert(__LINE__, strpos($zoom_js, 'const getLabel = (key) =>') !== false && preg_match('/^ {4}const \w+ = window\.KONA3_ZOOM_LABELS/m', $zoom_js) === 0, '#image: zoom labels are read lazily');
 $dl = lang('Image Download');
 $cl = lang('Image Close');
 test_assert(__LINE__, strpos($html, json_encode($dl, JSON_UNESCAPED_UNICODE | JSON_HEX_TAG | JSON_HEX_AMP | JSON_HEX_APOS | JSON_HEX_QUOT)) !== false, '#image: zoom has localized download button');
