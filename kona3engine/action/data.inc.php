@@ -37,6 +37,12 @@ function kona3_action_data() {
     echo $fileNotFound;
     exit;
   }
+  // data_dir_allow_pattern に txt/md を加えた設定でも、非公開ページの本文は配信しない
+  if (kona3db_isFileHidden($fullpath)) {
+    header('HTTP/1.0 404 Not Found');
+    echo $fileNotFound;
+    exit;
+  }
   $fullpath = $real;
   // image (拡張子の大文字小文字は区別しない: refプラグインやMarkdown側は小文字化して判定している)
   $image_ext = kona3_action_data_imageExt($fname);

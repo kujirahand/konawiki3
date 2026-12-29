@@ -35,7 +35,7 @@ function kona3plugins_filelist_execute($args) {
   }
   $code = "<ul>";
   foreach ($files as $f) {
-    if (is_dir($f)) continue;
+    if (is_dir($f) || kona3db_isFileHidden($f)) continue;
     $file = "file:$f";
     $url = kona3getWikiUrl($file);
     $name = htmlentities(basename($f));

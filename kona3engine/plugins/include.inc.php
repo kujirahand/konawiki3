@@ -166,7 +166,8 @@ function kona3plugins_include_find_file($name) {
 
 function kona3plugins_include_file($name, &$html) {
   $fname = kona3plugins_include_find_file($name);
-  if ($fname === false) {
+  // 非公開ページは、見つからないときと同じ扱いにする
+  if ($fname === false || kona3db_isFileHidden($fname)) {
     return false;
   }
   // 入れ子が深すぎる場合は変換しない (循環参照によるメモリ枯渇を防ぐ)

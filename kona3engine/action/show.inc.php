@@ -26,6 +26,10 @@ function kona3_action_show($actionMode = "")
     $ext = '';
     $fname = '';
     $wiki_live = kona3show_detect_file($page, $fname, $ext);
+    if ($wiki_live && $ext !== '__dir__' && kona3db_isFileHidden($fname)) {
+        $wiki_live = FALSE;
+        $ext = '.txt'; // 「ページが無い」表示にする (ファイルの種類も漏らさない)
+    }
 
     // body
     if ($wiki_live) {

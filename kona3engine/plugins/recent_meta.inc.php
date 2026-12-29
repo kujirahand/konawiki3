@@ -47,6 +47,10 @@ function kona3plugins_recent_meta_execute($args)
         if ($count >= $limit) {
             break;
         }
+        // 非公開ページは未ログインの一覧から除外する
+        if (kona3db_isPageHidden($page)) {
+            continue;
+        }
         // ページが実在するものだけ表示する
         $item = kona3plugins_recent_render_item($page, $mtime, $title, TRUE);
         if ($item === NULL) {

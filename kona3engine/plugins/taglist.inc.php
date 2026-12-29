@@ -38,8 +38,14 @@ function kona3plugins_taglist_execute($args) {
     $html .= '<ul class="tag-cloud">';
     
     foreach ($all_tags as $tag) {
-        $pages = kona3tags_load($tag);
+        // 非公開ページは件数に含めず、非公開ページだけのタグは出さない
+        $pages = array_filter(kona3tags_load($tag), function ($p) {
+            return !kona3db_isPageHidden($p['page']);
+        });
         $count = count($pages);
+        if ($count === 0) {
+            continue;
+        }
         $tag_h = kona3htmlspecialchars($tag);
         $url = kona3getPageURL($page, 'plugin', '', 'name=tags&tag=' . urlencode($tag));
         

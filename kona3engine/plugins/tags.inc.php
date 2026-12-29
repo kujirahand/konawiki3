@@ -26,12 +26,20 @@ function kona3plugins_tags_execute($args) {
 
 function kona3plugins_tags_getTags($tag, $sort = 'mtime', $limit = 30) {
   // 新しいファイルベースのタグシステムから取得
-  $pages = kona3tags_getPages($tag, $sort, $limit);
+  // (件数は非公開ページを除いてから数えるので、ここでは制限しない)
+  $pages = kona3tags_getPages($tag, $sort, 0);
   
   // 各ページの内容をチェックして、タグが実際に埋め込まれているか確認
   $valid_pages = [];
   foreach ($pages as $p) {
+    if ($limit > 0 && count($valid_pages) >= $limit) {
+      break;
+    }
     $page = $p['page'];
+    // 非公開ページは未ログインの一覧から除外する
+    if (kona3db_isPageHidden($page)) {
+      continue;
+    }
     if (kona3plugins_tags_hasTagInPage($page, $tag)) {
       $valid_pages[] = $p;
     } else {

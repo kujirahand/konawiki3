@@ -13,7 +13,7 @@ function kona3plugins_mermaidfile_execute($args)
   $name = array_shift($args);
   $name = str_replace('..', '', $name);
   $fname = kona3getWikiFile($name, false);
-  if (!file_exists($fname)) {
+  if (!file_exists($fname) || kona3db_isFileHidden($fname)) {
     return "<div class='error'>Not Exists:" . kona3text2html($name) . "</div>";
   }
   $txt = @file_get_contents($fname);

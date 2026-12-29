@@ -513,6 +513,70 @@ function kona3db_isPagePrivate($page)
 }
 
 /**
+ * 非公開ページを、いまの閲覧者から隠すべきかを返す
+ * 静的出力中は kona3isLogin() が常に FALSE なので、未ログインと同じく隠す。
+ * 一覧系・取り込み系のプラグインは、ログイン判定を個別に書かずこれを使う。
+ * @param string $page ページ名
+ * @return bool 隠すべきなら TRUE
+ */
+function kona3db_isPageHidden($page)
+{
+    if (kona3isLogin()) {
+        return FALSE;
+    }
+    return kona3db_isPagePrivate($page);
+}
+
+/**
+ * data フォルダ内のファイルを、いまの閲覧者から隠すべきかを返す
+ * - 本文 (.txt/.md) は、そのページが非公開なら隠す
+ * - それ以外 (添付) は、所有ページ (最後の "/" より前) が非公開なら隠す
+ * - "." 始まりの要素を含むパス (.meta など) は常に隠す
+ * シンボリックリンク経由でも漏れないよう、指定されたパスと実パスの両方で判定する。
+ * @param string $fname ファイルの絶対パス
+ * @return bool 隠すべきなら TRUE
+ */
+function kona3db_isFileHidden($fname)
+{
+    global $kona3conf;
+    if (kona3isLogin()) {
+        return FALSE;
+    }
+    $checks = [[KONA3_DIR_DATA, $fname], [realpath(KONA3_DIR_DATA), realpath($fname)]];
+    foreach ($checks as list($base, $path)) {
+        if ($base === FALSE || $path === FALSE) {
+            continue;
+        }
+        $base = rtrim(str_replace('\\', '/', $base), '/') . '/';
+        $path = str_replace('\\', '/', $path);
+        if (strpos($path, $base) !== 0) {
+            continue;
+        }
+        $segs = [];
+        foreach (explode('/', substr($path, strlen($base))) as $seg) {
+            if ($seg === '' || $seg === '.') {
+                continue;
+            }
+            if ($seg[0] === '.') {
+                return TRUE;
+            }
+            // enc_pagename 有効時はディスク上の名前がエンコード済み
+            $segs[] = empty($kona3conf['enc_pagename']) ? $seg : urldecode($seg);
+        }
+        // 大文字小文字を区別しない環境では Page.TXT でも本文が開けるため、区別せず判定する
+        $name = preg_replace('/\.(txt|md)$/i', '', implode('/', $segs), 1, $is_page);
+        if (!$is_page) {
+            array_pop($segs);
+            $name = implode('/', $segs);
+        }
+        if ($name !== '' && kona3db_isPagePrivate($name)) {
+            return TRUE;
+        }
+    }
+    return FALSE;
+}
+
+/**
  * ページの非公開フラグを設定する
  * 既存のメタ情報 (タグなど) は保持し、'private' キーだけを追加/削除する。
  * @param string $page ページ名
