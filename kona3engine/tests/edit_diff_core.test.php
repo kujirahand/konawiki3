@@ -13,6 +13,7 @@ $root = dirname(__DIR__);
 $core_path = $root . '/resource/edit_diff_core.js';
 $core = file_exists($core_path) ? file_get_contents($core_path) : '';
 $edit_js = file_get_contents($root . '/resource/edit.js');
+$conflict_js = file_get_contents($root . '/resource/edit_conflict.js');
 $edit_action = file_get_contents($root . '/action/edit.inc.php');
 
 // --- 静的チェック ---
@@ -21,10 +22,11 @@ test_assert(__LINE__, strpos($core, 'function computeLineDiff(') !== false, 'dif
 test_assert(__LINE__, strpos($core, 'document.') === false, 'diff: core does not touch the DOM (#428 R8)');
 test_assert(__LINE__, strpos($core, 'module.exports') !== false, 'diff: core exports for Node tests (#428 R8)');
 test_assert(__LINE__, strpos($edit_js, 'function computeLineDiff') === false, 'diff: edit.js no longer defines computeLineDiff (#428 R8)');
-test_assert(__LINE__, strpos($edit_js, 'computeLineDiff(') !== false, 'diff: edit.js still calls computeLineDiff (#428 R8)');
+test_assert(__LINE__, strpos($conflict_js, 'computeLineDiff(') !== false, 'diff: edit_conflict.js calls computeLineDiff (#428 R8)');
 $core_pos = strpos($edit_action, "'edit_diff_core.js'");
+$conflict_pos = strpos($edit_action, "'edit_conflict.js'");
 $edit_pos = strpos($edit_action, "'edit.js'");
-test_assert(__LINE__, $core_pos !== false && $edit_pos !== false && $core_pos < $edit_pos, 'diff: core is loaded before edit.js (#428 R8)');
+test_assert(__LINE__, $core_pos !== false && $conflict_pos !== false && $edit_pos !== false && $core_pos < $conflict_pos && $conflict_pos < $edit_pos, 'diff: core, conflict UI and editor load in dependency order (#428 R8)');
 
 // --- Node 振る舞いテスト ---
 $node = trim((string) @shell_exec('command -v node 2>/dev/null'));
