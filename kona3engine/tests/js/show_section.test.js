@@ -6,6 +6,8 @@
 const assert = require('node:assert/strict');
 const fs = require('node:fs');
 const path = require('node:path');
+Object.assign(global, require('../../resource/edit_search_core.js'));
+global.window = { kona3EditorMetrics: { caretTop: () => 240 } };
 
 class FakeElement {
     constructor(tag) {
@@ -13,6 +15,9 @@ class FakeElement {
         this.style = {};
         this.className = '';
         this.textContent = '';
+        this.value = '';
+        this.selectionStart = this.selectionEnd = 0;
+        this.clientHeight = 90;
         this.parentNode = null;
         this.children = [];
         this._listeners = {};
@@ -51,19 +56,26 @@ class FakeElement {
         p.children = p.children.filter((c) => c !== this);
         this.parentNode = null;
     }
-    focus() {}
+    focus() { document.activeElement = this; }
+    select() { this.setSelectionRange(0, this.value.length); }
+    setSelectionRange(start, end) {
+        this.selectionStart = start;
+        this.selectionEnd = end;
+    }
     removeEventListener(type, fn) {
         this._listeners[type] = (this._listeners[type] || []).filter((f) => f !== fn);
     }
 }
 
-function fire(el, type) {
+function fire(el, type, details) {
     const ev = {
         target: el,
-        preventDefault() {},
+        preventDefault() { this.defaultPrevented = true; },
         stopPropagation() {},
+        ...details,
     };
     (el._listeners[type] || []).forEach((fn) => fn(ev));
+    return ev;
 }
 
 const sleep = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
@@ -107,17 +119,13 @@ function makeEnv(sections, headings, storage) {
     const table = {};
     env.main = new FakeElement('div');
     env.toggle = new FakeElement('button');
-    env.menuList = new FakeElement('ul');
-    env.menuItem = new FakeElement('a');
+    env.toggle.textContent = 'Section Edit';
     env.editForm = new FakeElement('form');
-    env.menuList.style.display = 'none';
     env.editForm.action = 'index.php?FrontPage';
     if (headings) {
         env.main.querySelectorAll = () => headings;
     }
-    table['.kona3-section-menu-toggle'] = env.toggle;
-    table['.kona3-section-menu-list'] = env.menuList;
-    table['.kona3-section-menu-item'] = env.menuItem;
+    table['.kona3-section-toggle'] = env.toggle;
     table['.login_bar1 form'] = env.editForm;
 
     const doc = new FakeElement('document');
@@ -149,10 +157,10 @@ async function main_() {
     const src = fs.readFileSync(
         path.join(__dirname, '..', '..', 'resource', 'show_section.js'), 'utf8');
 
-    // ---- scenario 1-4: initialization, menu toggle, start mode ----
+    // ---- scenarios 1-4: initialization and direct mode toggle ----
     {
         const env = makeEnv([], null);
-        const { doc, toggle, menuList, menuItem } = env;
+        const { doc, toggle } = env;
 
         // 1. loading state, DOM elements absent: no exception, listener registered
         assert.doesNotThrow(() => (0, eval)(src), 'load while readyState=loading must not throw');
@@ -164,25 +172,16 @@ async function main_() {
         doc.readyState = 'interactive';
         fire(doc, 'DOMContentLoaded');
         assert.equal((toggle._listeners.click || []).length, 1, 'toggle gets a click listener after DOMContentLoaded');
-        assert.equal((menuItem._listeners.click || []).length, 1, 'menu item gets a click listener');
-
-        // 3. toggle opens and closes the menu
+        // 3. one click starts the section mode via fetch
         fire(toggle, 'click');
-        assert.equal(menuList.style.display, 'block', 'first click opens the menu');
-        assert.equal(toggle.getAttribute('aria-expanded'), 'true', 'aria-expanded is true when open');
-        fire(toggle, 'click');
-        assert.equal(menuList.style.display, 'none', 'second click closes the menu');
-        assert.equal(toggle.getAttribute('aria-expanded'), 'false', 'aria-expanded is false when closed');
-
-        // 4. menu item starts the section mode via fetch
-        fire(menuItem, 'click');
         await sleep(20);
         assert.equal(env.fetchCalls.length, 1, 'fetch is called once');
         assert.ok(env.fetchCalls[0].includes('q=section_list'), 'fetch URL contains q=section_list: ' + env.fetchCalls[0]);
 
-        // once active (no sections is not a rejection), the menu item reloads the page
-        fire(menuItem, 'click');
-        assert.equal(env.reloadCount, 1, 'menu item reloads when the mode is already active');
+        // 4. once active, the same button ends the mode
+        assert.equal(toggle.getAttribute('aria-pressed'), 'true', 'toggle announces active mode');
+        fire(toggle, 'click');
+        assert.equal(env.reloadCount, 1, 'toggle reloads when the mode is already active');
     }
 
     // ---- scenario 5: headings are matched by anchor, extra headings are skipped ----
@@ -200,14 +199,14 @@ async function main_() {
         env.domReady = true;
         env.doc.readyState = 'interactive';
         fire(env.doc, 'DOMContentLoaded');
-        fire(env.menuItem, 'click');
+        fire(env.toggle, 'click');
         await sleep(20);
         assert.equal(hasEditButton(h1), true, 'match: S1 heading gets a button');
         assert.equal(hasEditButton(h2), true, 'match: S2 heading gets a button');
         assert.equal(hasEditButton(hExtra), false, 'match: extra heading gets no button');
         assert.equal(env.main.children.some((c) => c.className === 'kona3-secedit-notice'), false, 'match: no notice');
         // active now: the next click reloads
-        fire(env.menuItem, 'click');
+        fire(env.toggle, 'click');
         assert.equal(env.reloadCount, 1, 'match: mode is active');
     }
 
@@ -222,14 +221,14 @@ async function main_() {
         env.domReady = true;
         env.doc.readyState = 'interactive';
         fire(env.doc, 'DOMContentLoaded');
-        fire(env.menuItem, 'click');
+        fire(env.toggle, 'click');
         await sleep(20);
         const notice = env.main.children.find((c) => c.className === 'kona3-secedit-notice');
         assert.ok(notice, 'mismatch: notice element is added to main');
         assert.ok(notice.textContent.includes('not available'), 'mismatch: notice says not available: ' + notice.textContent);
         assert.equal(hasEditButton(hOther), false, 'mismatch: no button is added');
         // mode did not start: the next click starts again instead of reloading
-        fire(env.menuItem, 'click');
+        fire(env.toggle, 'click');
         assert.equal(env.reloadCount, 0, 'mismatch: mode is not active');
     }
 
@@ -244,7 +243,7 @@ async function main_() {
         env.domReady = true;
         env.doc.readyState = 'interactive';
         fire(env.doc, 'DOMContentLoaded');
-        fire(env.menuItem, 'click');
+        fire(env.toggle, 'click');
         await sleep(20);
         const btn = h1.children.find((c) => String(c.className).includes('kona3-secedit-btn'));
         assert.ok(btn, 'overlay: S1 heading has a button');
@@ -265,11 +264,38 @@ async function main_() {
         assert.ok(ta, 'overlay: textarea exists');
         assert.equal(ta.value, sections[0].text, 'overlay: textarea holds the section text');
         const buttons = findAll(backdrop, (c) => c.tagName === 'BUTTON');
-        assert.equal(buttons.length, 2, 'overlay: the cancel and save buttons are in the panel');
+        assert.equal(buttons.length, 4, 'overlay: cancel, save and two search buttons');
         const cancelBtns = buttons.filter((b) => b.className.includes('kona3-secedit-cancel'));
         assert.equal(cancelBtns.length, 1, 'overlay: one cancel button');
         assert.equal(cancelBtns[0].textContent, 'Cancel', 'overlay: cancel button has the cancel label');
         assert.equal(buttons.filter((b) => b.className.includes('pure-button-primary')).length, 1, 'overlay: one save button');
+        assert.deepEqual(buttons[0].parentNode.children.slice(1), buttons.slice(0, 2), 'overlay: cancel is next to save');
+        const search = findAll(backdrop, (c) => c.type === 'search')[0];
+        const counter = findAll(backdrop, (c) => c.className === 'kona3-secedit-counter')[0];
+        const status = findAll(backdrop, (c) => c.getAttribute('role') === 'status')[0];
+        assert.equal(search.parentNode, counter.parentNode, 'overlay: search and count share the footer');
+        assert.equal(counter.textContent, 'Character count 10', 'counter: initialized from section text');
+        ta.value = '😀 Body\nbody';
+        fire(ta, 'input');
+        assert.equal(counter.textContent, 'Character count 11', 'counter: updates and counts an emoji as one');
+        assert.ok(fire(env.doc, 'keydown', { key: 'f', ctrlKey: true }).defaultPrevented, 'search: Ctrl+F is handled');
+        assert.equal(env.doc.activeElement, search, 'search: Ctrl+F focuses the search field');
+        search.value = 'missing';
+        fire(search, 'input');
+        assert.equal(status.textContent, 'No matches', 'search: no matches message');
+        search.value = 'BODY';
+        fire(search, 'input');
+        fire(search, 'keydown', { key: 'Enter', isComposing: true });
+        assert.equal(ta.selectionEnd, 0, 'search: IME confirmation does not move the selection');
+        fire(search, 'keydown', { key: 'Enter' });
+        assert.deepEqual([ta.selectionStart, ta.selectionEnd], [3, 7], 'search: first case-insensitive match');
+        assert.equal(status.textContent, '1 / 2', 'search: first of two matches');
+        assert.equal(ta.scrollTop, 210, 'search: scrolls the match into view');
+        fire(search, 'keydown', { key: 'Enter', shiftKey: true });
+        assert.deepEqual([ta.selectionStart, ta.selectionEnd], [8, 12], 'search: previous wraps');
+        fire(buttons[3], 'click');
+        assert.deepEqual([ta.selectionStart, ta.selectionEnd], [3, 7], 'search: next wraps');
+        assert.equal(ta.value, '😀 Body\nbody', 'search: leaves the section text intact');
 
         // a second click does not open a second editor
         fire(btn, 'click');
@@ -283,9 +309,12 @@ async function main_() {
         fire(backdrop, 'click');
         assert.equal(findBackdrop(), undefined, 'overlay: backdrop click closes the editor');
         assert.equal(env.body.style.overflow, undefined, 'overlay: scroll lock is restored');
+        assert.ok(!fire(env.doc, 'keydown', { key: 'f', ctrlKey: true }).defaultPrevented, 'search: browser shortcut restored');
+        env.toggle.setAttribute('data-show-counter', '0');
         fire(btn, 'click');
         backdrop = findBackdrop();
         assert.ok(backdrop, 'overlay: opens again after cancel');
+        assert.equal(findAll(backdrop, (c) => c.className === 'kona3-secedit-counter').length, 0, 'counter: respects the editor setting');
 
         // the cancel button cancels too
         const cancelBtn = findAll(backdrop, (c) => c.className.includes('kona3-secedit-cancel'))[0];
@@ -333,9 +362,9 @@ async function main_() {
 
         // first page view: start the mode and save a section
         let { e: env, h: h1 } = boot();
-        fire(env.menuItem, 'click');
+        fire(env.toggle, 'click');
         await sleep(20);
-        assert.equal(hasEditButton(h1), true, 'persist: mode started by the menu');
+        assert.equal(hasEditButton(h1), true, 'persist: mode started by the button');
         fire(h1.children.find((c) => String(c.className).includes('kona3-secedit-btn')), 'click');
         env.fetchHandler = () => ({ result: 'ok' });
         const save = findAll(env.body, (c) => String(c.className).includes('pure-button-primary'))[0];
@@ -343,7 +372,7 @@ async function main_() {
         await sleep(20);
         assert.equal(env.reloadCount, 1, 'persist: reloaded after save');
 
-        // simulated reload: no menu click, but the mode starts by itself
+        // simulated reload: no button click, but the mode starts by itself
         ({ e: env, h: h1 } = boot());
         await sleep(20);
         assert.equal(hasEditButton(h1), true, 'persist: mode restored after reload');
@@ -411,16 +440,16 @@ async function main_() {
         fire(env.doc, 'DOMContentLoaded'); // auto start: request pending
         await sleep(5);
         assert.equal(env.fetchCalls.length, 1, 'double: auto start sends one request');
-        fire(env.menuItem, 'click');       // user clicks while pending
-        fire(env.menuItem, 'click');
+        fire(env.toggle, 'click');       // user clicks while pending
+        fire(env.toggle, 'click');
         await sleep(5);
         assert.equal(env.fetchCalls.length, 1, 'double: clicks while pending send no more requests');
         pending[0]({ result: 'ok', page_hash: 'h', sections: oneSection });
         await sleep(20);
         assert.equal(countBars(env), 1, 'double: one mode bar');
         assert.equal(h.children.filter((c) => String(c.className).includes('kona3-secedit-btn')).length, 1, 'double: one button per heading');
-        fire(env.menuItem, 'click');
-        assert.equal(env.reloadCount, 1, 'double: after start the menu ends the mode');
+        fire(env.toggle, 'click');
+        assert.equal(env.reloadCount, 1, 'double: after start the button ends the mode');
     }
 
     // ---- scenario 10b: a failure while pending releases the guard ----
@@ -437,9 +466,9 @@ async function main_() {
         env.domReady = true;
         env.doc.readyState = 'interactive';
         fire(env.doc, 'DOMContentLoaded');
-        fire(env.menuItem, 'click');
+        fire(env.toggle, 'click');
         await sleep(20);
-        fire(env.menuItem, 'click');
+        fire(env.toggle, 'click');
         await sleep(20);
         assert.equal(env.fetchCalls.length, 2, 'double: can start again after a failed request');
         assert.equal(countBars(env), 1, 'double: started after retry');
@@ -455,19 +484,19 @@ async function main_() {
         assert.equal(storage.getItem('kona3-secedit:index.php?FrontPage'), '1', 'page: the other page flag is kept');
     }
 
-    // ---- scenario 12: the menu item ends the mode (flag cleared, reload, no auto start) ----
+    // ---- scenario 12: the mode button ends the mode (flag cleared, reload, no auto start) ----
     {
         const storage = makeStorage();
         const env = boot2(oneSection, [makeHeading('haaaa')], storage);
-        fire(env.menuItem, 'click');
+        fire(env.toggle, 'click');
         await sleep(20);
-        assert.equal(storage.getItem('kona3-secedit:index.php?FrontPage'), '1', 'menu end: flag set by start');
-        fire(env.menuItem, 'click');
-        assert.equal(Object.keys(storage.data).length, 0, 'menu end: flag cleared');
-        assert.equal(env.reloadCount, 1, 'menu end: reloaded');
+        assert.equal(storage.getItem('kona3-secedit:index.php?FrontPage'), '1', 'toggle off: flag set by start');
+        fire(env.toggle, 'click');
+        assert.equal(Object.keys(storage.data).length, 0, 'toggle off: flag cleared');
+        assert.equal(env.reloadCount, 1, 'toggle off: reloaded');
         const env2 = boot2(oneSection, [makeHeading('haaaa')], storage);
         await sleep(20);
-        assert.equal(env2.fetchCalls.length, 0, 'menu end: no auto start after reload');
+        assert.equal(env2.fetchCalls.length, 0, 'toggle off: no auto start after reload');
     }
 
     // ---- scenario 13: order is [login bar, mode bar, preamble toolbar] ----
@@ -491,7 +520,7 @@ async function main_() {
         env.domReady = true;
         env.doc.readyState = 'interactive';
         fire(env.doc, 'DOMContentLoaded');
-        fire(env.menuItem, 'click');
+        fire(env.toggle, 'click');
         await sleep(20);
         assert.deepEqual(
             env.main.children.map((c) => c.className),

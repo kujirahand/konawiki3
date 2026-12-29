@@ -225,7 +225,13 @@ test_assert(__LINE__, strpos($sec_js_src, 'sessionStorage') !== false, 'show_sec
 test_assert(__LINE__, strpos($sec_js_src, 'kona3-secedit-modebar') !== false, 'show_section.js: has the mode bar');
 test_assert(__LINE__, strpos($sec_js_src, 'kona3-secedit-off') !== false, 'show_section.js: has the off button');
 test_assert(__LINE__, strpos($sec_css, '.kona3-secedit-modebar') !== false, 'css: mode bar is defined');
-test_assert(__LINE__, strpos((string) file_get_contents(dirname(__DIR__) . '/template/show.html'), 'data-off-label') !== false, 'show.html: has data-off-label');
+$show_template = (string) file_get_contents(dirname(__DIR__) . '/template/show.html');
+test_assert(__LINE__, strpos($show_template, 'data-off-label') !== false, 'show.html: has data-off-label');
+test_assert(__LINE__, preg_match('/\$edit_button_html \| raw \}\}\s*\{\{ if \$section_edit \}\}\s*<button [^>]*kona3-section-toggle/', $show_template) === 1, 'show.html: direct section edit button follows the edit form');
+$show_action = (string) file_get_contents(dirname(__DIR__) . '/action/show.inc.php');
+foreach (['edit_linenum.js', 'edit_search_core.js'] as $dependency) {
+    test_assert(__LINE__, strpos($show_action, $dependency) < strpos($show_action, 'show_section.js') && strpos($show_action, $dependency) !== false, "show: loads {$dependency} before show_section.js");
+}
 $node = trim((string) shell_exec('command -v node 2>/dev/null'));
 if ($node !== '') {
     $cout = [];
