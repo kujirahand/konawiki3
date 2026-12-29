@@ -41,13 +41,14 @@ unset($GLOBALS['kona3_conflict_diff']);
 
 // --- wiring ---
 $edit_js = file_get_contents($root . '/resource/edit.js');
+$conflict_js = file_get_contents($root . '/resource/edit_conflict.js');
 $edit_html = file_get_contents($root . '/template/edit.html');
 $edit_css = file_get_contents($root . '/resource/edit.css');
 $edit_php = file_get_contents($root . '/action/edit.inc.php');
-test_assert(__LINE__, strpos($edit_js, 'function handleEditConflict(') !== false, 'conflict: edit.js has handleEditConflict (#153)');
+test_assert(__LINE__, strpos($conflict_js, 'function handleEditConflict(') !== false, 'conflict: edit_conflict.js has handleEditConflict (#153)');
 $diff_core = file_get_contents($root . '/resource/edit_diff_core.js');
 test_assert(__LINE__, strpos($diff_core, 'function computeLineDiff(') !== false, 'conflict: edit_diff_core.js has computeLineDiff (#153, moved in #428 R8)');
-test_assert(__LINE__, strpos($edit_js, 'computeLineDiff(') !== false, 'conflict: edit.js calls computeLineDiff (#153)');
+test_assert(__LINE__, strpos($conflict_js, 'computeLineDiff(') !== false, 'conflict: edit_conflict.js calls computeLineDiff (#153)');
 test_assert(__LINE__, strpos($edit_js, "code == 'conflict'") !== false, 'conflict: ajaxProc branches on the conflict code (#153)');
 test_assert(__LINE__, strpos($edit_js, "'#conflict_div'") !== false, 'conflict: conflict panel is registered in showOnlyPanel (#153)');
 test_assert(__LINE__, strpos($edit_js, 'clearConflictUI()') !== false, 'conflict: successful save clears the conflict UI (#153)');
