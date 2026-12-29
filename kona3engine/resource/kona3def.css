@@ -1774,17 +1774,11 @@ ul.topnavi a
 
 /* section edit (issue #239) */
 .login_bar1 form { display: inline-block; vertical-align: middle; }
-.kona3-section-menu { position: relative; display: inline-block; vertical-align: middle; }
-.kona3-section-menu-toggle { font-size: 0.8em; padding: 0.4em 0.6em; }
-.kona3-section-menu-list {
-  position: absolute; left: 0; top: 100%; z-index: 100;
-  list-style: none; margin: 2px 0 0 0; padding: 0; min-width: 10em;
-  background: var(--k3-color-bg, #ffffff);
-  border: 1px solid var(--k3-color-border, #e4e7eb);
-  box-shadow: 0 2px 6px rgba(0, 0, 0, 0.15);
+.kona3-section-toggle { vertical-align: middle; font-size: 0.8em; padding: 0.4em 0.6em; }
+.kona3-section-toggle[aria-pressed="true"] {
+  background: var(--k3-color-bg-subtle, #f5f7fa);
+  color: var(--k3-color-accent, #1f5fbf);
 }
-.kona3-section-menu-list li { margin: 0; padding: 0; }
-.kona3-section-menu-list a { display: block; padding: 0.4em 0.8em; font-size: 0.9em; }
 .kona3-secedit-btn {
   margin-left: 0.5em; padding: 0 0.5em; font-size: 0.7em; line-height: 1.6;
   cursor: pointer; vertical-align: middle;
@@ -1813,13 +1807,22 @@ ul.topnavi a
   box-shadow: 0 8px 30px rgba(0, 0, 0, 0.3);
 }
 .kona3-secedit-head { display: flex; align-items: center; gap: 0.6em; margin-bottom: 0.5em; }
-.kona3-secedit-title { font-weight: bold; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.kona3-secedit-head .pure-button-primary { margin-left: auto; flex: none; }
+.kona3-secedit-title { flex: 1; min-width: 0; font-weight: bold; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.kona3-secedit-head .pure-button { flex: none; }
 .kona3-secedit-textarea {
   flex: 1; box-sizing: border-box; width: 100%; min-height: 0; resize: none;
   /* 16px or more: iOS Safari zooms the page when a smaller input is focused */
   font-family: monospace; font-size: 16px;
 }
+.kona3-secedit-footer { display: flex; flex-wrap: wrap; align-items: center; gap: 0.4em; font-size: 0.9em; }
+.kona3-secedit-search {
+  flex: 1 1 10em; min-width: 0; max-width: 100%; box-sizing: border-box;
+  padding: 0.3em 0.5em; font-size: 16px;
+  color: var(--k3-color-text, #1f2933);
+  background: var(--k3-color-bg, #ffffff);
+  border: 1px solid var(--k3-color-border, #e4e7eb); border-radius: 4px;
+}
+.kona3-secedit-counter { margin-left: auto; white-space: nowrap; }
 @media (max-width: 640px) {
   .kona3-secedit-backdrop { padding: 0; }
   .kona3-secedit-box { max-height: none; border: none; border-radius: 0; }

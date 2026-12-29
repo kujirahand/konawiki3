@@ -169,6 +169,8 @@ function kona3_action_show($actionMode = "")
         ($ext == '.txt' || $ext == '.md') &&
         (isset($kona3conf['editor_section_edit']) ? $kona3conf['editor_section_edit'] : TRUE)) {
         $section_edit = TRUE;
+        $kona3conf['js'][] = kona3getResourceURL('edit_linenum.js', TRUE);
+        $kona3conf['js'][] = kona3getResourceURL('edit_search_core.js', TRUE);
         $kona3conf['js'][] = kona3getResourceURL('show_section.js', TRUE);
     }
 
@@ -187,6 +189,7 @@ function kona3_action_show($actionMode = "")
         "is_login" => $is_login,
         "edit_button_html" => $edit_button_html,
         "section_edit" => $section_edit,
+        "section_show_counter" => ($kona3conf['editor_show_counter'] ?? TRUE) ? '1' : '0',
     ]);
 }
 

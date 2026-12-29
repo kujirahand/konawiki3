@@ -5,11 +5,9 @@
 
   function init() {
     const main = document.getElementById('kona3_main')
-    const toggle = document.querySelector('.kona3-section-menu-toggle')
-    const menuList = document.querySelector('.kona3-section-menu-list')
-    const menuItem = document.querySelector('.kona3-section-menu-item')
+    const toggle = document.querySelector('.kona3-section-toggle')
     const editForm = document.querySelector('.login_bar1 form')
-    if (!main || !toggle || !menuList || !menuItem || !editForm) { return }
+    if (!main || !toggle || !editForm) { return }
 
     let active = false
     let starting = false
@@ -18,25 +16,7 @@
     let allSections = []
     let pageHash = ''
 
-    // ---- dropdown ----
-    function closeMenu() {
-      menuList.style.display = 'none'
-      toggle.setAttribute('aria-expanded', 'false')
-    }
-    toggle.addEventListener('click', function (e) {
-      e.preventDefault()
-      e.stopPropagation()
-      const open = menuList.style.display !== 'none'
-      menuList.style.display = open ? 'none' : 'block'
-      toggle.setAttribute('aria-expanded', open ? 'false' : 'true')
-    })
-    document.addEventListener('click', function (e) {
-      if (!menuList.contains(e.target) && e.target !== toggle) { closeMenu() }
-    })
-
-    menuItem.addEventListener('click', function (e) {
-      e.preventDefault()
-      closeMenu()
+    toggle.addEventListener('click', function () {
       if (active) {
         persistSet(false)
         location.reload()
@@ -47,15 +27,9 @@
     })
 
     // ---- helpers ----
-    const attrNames = {
-      save: 'data-save-label', cancel: 'data-cancel-label',
-      section: 'data-section-label', off: 'data-off-label'
-    }
-    const defaultLabels = { save: 'Save', cancel: 'Cancel', section: 'Section Edit', off: 'Section Edit Off' }
-    function menuSpanLabel(kind) {
-      const menu = document.querySelector('.kona3-section-menu')
-      const v = menu ? menu.getAttribute(attrNames[kind]) : ''
-      return v || defaultLabels[kind]
+    const sectionLabel = toggle.textContent.trim()
+    function labelText(kind, fallback) {
+      return toggle.getAttribute('data-' + kind + '-label') || fallback
     }
 
     // keep the mode on across reloads (per page, per tab)
@@ -157,6 +131,7 @@
           allSections = msg.sections
           pageHash = msg.page_hash || ''
           active = true
+          toggle.setAttribute('aria-pressed', 'true')
           addModebar()
           if (pre) { addPreambleButton(pre) }
           pairs.forEach(function (p) { addButton(p[0], p[1], false) })
@@ -173,11 +148,11 @@
       bar.className = 'kona3-secedit-modebar'
       const label = document.createElement('span')
       label.className = 'kona3-secedit-modelabel'
-      label.textContent = menuSpanLabel('section')
+      label.textContent = sectionLabel
       const off = document.createElement('button')
       off.type = 'button'
       off.className = 'pure-button kona3-secedit-off'
-      off.textContent = menuSpanLabel('off')
+      off.textContent = labelText('off', 'Section Edit Off')
       off.addEventListener('click', function () {
         persistSet(false)
         location.reload()
@@ -234,16 +209,16 @@
       head.className = 'kona3-secedit-head'
       const title = document.createElement('span')
       title.className = 'kona3-secedit-title'
-      title.textContent = (!isPre && sec.title) ? sec.title : 'Section edit'
+      title.textContent = (!isPre && sec.title) ? sec.title : sectionLabel
       const cancelBtn = document.createElement('button')
       cancelBtn.type = 'button'
       cancelBtn.className = 'pure-button kona3-secedit-cancel'
-      cancelBtn.textContent = menuSpanLabel('cancel')
+      cancelBtn.textContent = labelText('cancel', 'Cancel')
       cancelBtn.addEventListener('click', closeEditor)
       const save = document.createElement('button')
       save.type = 'button'
       save.className = 'pure-button pure-button-primary'
-      save.textContent = menuSpanLabel('save')
+      save.textContent = labelText('save', 'Save')
       head.appendChild(title)
       head.appendChild(cancelBtn)
       head.appendChild(save)
@@ -253,9 +228,78 @@
       ta.value = sec.text
       const msgEl = document.createElement('div')
       msgEl.className = 'kona3-secedit-msg'
+      const footer = document.createElement('div')
+      footer.className = 'kona3-secedit-footer'
+      const search = document.createElement('input')
+      search.type = 'search'
+      search.className = 'kona3-secedit-search'
+      search.placeholder = labelText('search', 'Search')
+      search.setAttribute('aria-label', search.placeholder)
+      const prev = document.createElement('button')
+      prev.type = 'button'
+      prev.className = 'pure-button'
+      prev.textContent = labelText('prev', 'Prev')
+      const next = document.createElement('button')
+      next.type = 'button'
+      next.className = 'pure-button'
+      next.textContent = labelText('next', 'Next')
+      const searchStatus = document.createElement('span')
+      searchStatus.setAttribute('role', 'status')
+      footer.appendChild(search)
+      footer.appendChild(prev)
+      footer.appendChild(next)
+      footer.appendChild(searchStatus)
+      const counter = document.createElement('span')
+      counter.className = 'kona3-secedit-counter'
+      const showCounter = toggle.getAttribute('data-show-counter') !== '0'
+      if (showCounter) { footer.appendChild(counter) }
+
+      function updateCounter() {
+        if (showCounter) {
+          counter.textContent = labelText('counter', 'Character count') + ' ' +
+            Array.from(ta.value).length.toLocaleString()
+        }
+      }
+      function updateSearch(dir) {
+        const query = search.value
+        const matches = computeSearchMatches(ta.value, query)
+        prev.disabled = next.disabled = matches.length === 0
+        if (matches.length === 0) {
+          searchStatus.textContent = query ? labelText('no-matches', 'No matches') : ''
+          return
+        }
+        if (!dir) {
+          searchStatus.textContent = matches.length.toLocaleString()
+          return
+        }
+        const from = dir > 0 ? ta.selectionEnd : ta.selectionStart
+        const index = findSearchTarget(matches, from, dir)
+        const start = matches[index]
+        ta.focus()
+        ta.setSelectionRange(start, start + query.length)
+        const top = window.kona3EditorMetrics.caretTop(ta, start)
+        ta.scrollTop = Math.max(0, top - ta.clientHeight / 3)
+        searchStatus.textContent = (index + 1) + ' / ' + matches.length
+      }
+      prev.addEventListener('click', function () { updateSearch(-1) })
+      next.addEventListener('click', function () { updateSearch(1) })
+      search.addEventListener('input', function () { updateSearch(0) })
+      search.addEventListener('keydown', function (e) {
+        if (e.key === 'Enter' && !e.isComposing) {
+          e.preventDefault()
+          updateSearch(e.shiftKey ? -1 : 1)
+        }
+      })
+      ta.addEventListener('input', function () {
+        updateCounter()
+        updateSearch(0)
+      })
+      updateCounter()
+      updateSearch(0)
       box.appendChild(head)
       box.appendChild(ta)
       box.appendChild(msgEl)
+      box.appendChild(footer)
       backdrop.appendChild(box)
 
       const prevOverflow = document.body.style.overflow
@@ -264,7 +308,13 @@
       ta.focus()
 
       function onKey(e) {
+        if (e.isComposing) { return }
         if (e.key === 'Escape') { closeEditor() }
+        if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'f') {
+          e.preventDefault()
+          search.focus()
+          search.select()
+        }
       }
       function closeEditor() {
         document.removeEventListener('keydown', onKey)
