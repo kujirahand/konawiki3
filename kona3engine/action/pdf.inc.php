@@ -35,7 +35,7 @@ function kona3_action_pdf() {
   
     // detect file type
     $wiki_live = kona3show_detect_file($page, $fname, $ext);
-    if (!$wiki_live) {
+    if (!$wiki_live || kona3db_isFileHidden($fname)) {
       $msg = lang('Please make wiki page.');
       kona3error("Page not found", $msg);
       exit;

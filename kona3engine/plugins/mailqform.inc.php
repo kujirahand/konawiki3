@@ -66,7 +66,7 @@ function kona3plugins_mailqform_loadTokens($src)
     return null;
   }
   $fname = kona3plugins_include_find_wiki_file($name);
-  if ($fname === false) {
+  if ($fname === false || kona3db_isFileHidden($fname)) {
     return null;
   }
   $text = kona3lock_load($fname);

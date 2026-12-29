@@ -79,7 +79,8 @@ function nako3_parse_params(&$nako3, $params)
     if (!empty($nako3['nakofile'])) {
         $nakofile = $nako3['nakofile'];
         $nakofile = kona3getWikiFile($nakofile, FALSE);
-        if (!file_exists($nakofile)) {
+        // URL の nakofile= からも呼ばれるので、非公開のファイルは読ませない
+        if (!is_file($nakofile) || kona3db_isFileHidden($nakofile)) {
             $nako3['code'] = '## ファイルが見当たりませんでした';
         } else {
             $nako3['code'] = file_get_contents($nakofile);

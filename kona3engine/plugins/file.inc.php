@@ -36,7 +36,8 @@ function kona3plugins_file_execute($args) {
     }
   }
   // シンボリックリンク経由で data の外のファイルを読まない (#324)
-  if (!kona3plugins_file_inDataDir($fname)) {
+  // 非公開ページも、見つからないときと同じ扱いにする
+  if (!kona3plugins_file_inDataDir($fname) || kona3db_isFileHidden($fname)) {
     return "<div class='error'>Not Exists:".
       kona3text2html($name).
       "</div>";

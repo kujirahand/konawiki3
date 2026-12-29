@@ -54,7 +54,8 @@ function kona3plugins_filecode_execute($args) {
     }
   }
   // シンボリックリンク経由で data の外のファイルを読まない (#324)
-  $real = realpath($fname);
+  // 非公開ページも、見つからないときと同じ扱いにする
+  $real = kona3db_isFileHidden($fname) ? false : realpath($fname);
   $data_real = realpath(KONA3_DIR_DATA);
   if ($real === false || $data_real === false || !is_file($real) ||
       strpos($real, rtrim($data_real, '/\\') . DIRECTORY_SEPARATOR) !== 0) {
