@@ -1,5 +1,5 @@
 <?php
-define("KONAWIKI_VERSION", "3.4.3");
+define("KONAWIKI_VERSION", "3.4.4");
 
 function kona3_version_int()
 {
