@@ -82,6 +82,12 @@ $lazy_mmd = KONA3_DIR_DATA . '/' . $lazy_filename . '.mmd';
 @unlink($lazy_mmd);
 $html = kona3plugins_mermaid_execute(['caption', $lazy_filename, 'graph TD; A-->B;']);
 test_assert(__LINE__, strpos($html, 'htmlLabels: false') !== false, 'Mermaid は foreignObject を避けるため htmlLabels を無効にする');
+// mindmap の文字ずれ補正 (#453)
+$mindmap_css = '.mindmap-node > .label[transform^="translate(0,"] text { text-anchor: middle; }';
+test_assert(__LINE__, strpos($html, "mindmapLabelCSS = '" . $mindmap_css . "'") !== false, 'mindmap の中心配置ラベルだけを中央揃えにする');
+test_assert(__LINE__, strpos($html, 'themeCSS: mindmapLabelCSS') !== false, '補正 CSS を Mermaid に渡す');
+$mindmap_svg = '<svg xmlns="http://www.w3.org/2000/svg"><style>' . htmlspecialchars($mindmap_css, ENT_NOQUOTES) . '</style><text>OK</text></svg>';
+test_eq(__LINE__, kona3plugins_mermaid_validate_svg($mindmap_svg), true, '補正 CSS を含む SVG を保存できる');
 test_assert(__LINE__, strpos($html, 'sanitizeMermaidSvgForSave') !== false, '保存前に foreignObject を通常の SVG text に変換する');
 test_assert(__LINE__, strpos($html, "split(/\\\n/)") === false, 'JavaScript の正規表現が改行で壊れない');
 test_assert(__LINE__, strpos($html, 'split(/\\n/)') !== false, 'JavaScript に改行エスケープを出力する');

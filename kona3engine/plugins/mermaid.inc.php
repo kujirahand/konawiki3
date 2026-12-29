@@ -272,8 +272,13 @@ function kona3plugins_mermaid_execute($args)
         $head = <<<EOS
 <script type="module">
   import mermaid from 'https://cdn.jsdelivr.net/npm/mermaid@11.15.0/dist/mermaid.esm.min.mjs';
+  // htmlLabels:false の mindmap は、ノード中心 translate(0, y) に置いたラベルに
+  // text-anchor が付かず文字が右へずれるため補正する (#453)
+  // (爆発/雲/既定形のラベルは幅の半分だけ移動済みなので対象にしない)
+  const mindmapLabelCSS = '.mindmap-node > .label[transform^="translate(0,"] text { text-anchor: middle; }';
   mermaid.initialize({
     startOnLoad: false,
+    themeCSS: mindmapLabelCSS,
     securityLevel: 'strict',
     htmlLabels: false,
     flowchart: { htmlLabels: false },
