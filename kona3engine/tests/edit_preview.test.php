@@ -9,6 +9,7 @@ $root = dirname(__DIR__);
 $edit_php = file_get_contents($root . '/action/edit.inc.php');
 $edit_html = file_get_contents($root . '/template/edit.html');
 $edit_js = file_get_contents($root . '/resource/edit.js');
+$preview_js = file_get_contents($root . '/resource/edit_preview.js');
 $edit_css = file_get_contents($root . '/resource/edit.css');
 
 // --- PHP: endpoint wiring ---
@@ -37,11 +38,11 @@ test_assert(__LINE__, strpos($edit_html, 'プレビュー並行表示') !== fals
 
 // --- JS ---
 foreach (['togglePreview', 'setPreviewMode', 'refreshPreview', 'schedulePreview'] as $fn) {
-    test_assert(__LINE__, strpos($edit_js, 'function ' . $fn . '(') !== false, "preview: edit.js has {$fn}() (#153)");
+    test_assert(__LINE__, strpos($preview_js, 'function ' . $fn . '(') !== false, "preview: edit_preview.js has {$fn}() (#153)");
 }
-test_assert(__LINE__, strpos($edit_js, "'q': 'preview'") !== false, 'preview: refreshPreview posts q=preview (#153)');
-test_assert(__LINE__, strpos($edit_js, 'window.innerWidth < 800') !== false, 'preview: narrow screens fall back to full mode (#153)');
-test_assert(__LINE__, strpos($edit_js, 'setTimeout(refreshPreview, 700)') !== false, 'preview: updates are debounced by 700ms (#153)');
+test_assert(__LINE__, strpos($preview_js, "'q': 'preview'") !== false, 'preview: refreshPreview posts q=preview (#153)');
+test_assert(__LINE__, strpos($preview_js, 'window.innerWidth < 800') !== false, 'preview: narrow screens fall back to full mode (#153)');
+test_assert(__LINE__, strpos($preview_js, 'setTimeout(refreshPreview, 700)') !== false, 'preview: updates are debounced by 700ms (#153)');
 
 // --- CSS ---
 test_assert(__LINE__, strpos($edit_css, '#edit_main.preview-split') !== false, 'preview: split layout CSS exists (#153)');
@@ -52,7 +53,7 @@ test_assert(__LINE__, strpos($edit_css, '#edit_main.preview-full .editor') !== f
 $html_bogus = kona3edit_render_preview("* 見出しテスト\n本文です", 'Bogus');
 test_assert(__LINE__, strpos($html_bogus, '<h') !== false && strpos($html_bogus, '見出しテスト') !== false, 'preview: invalid page_mode falls back to KonaNotation (#341 review)');
 // preview rendering must not increment the view counter (Copilot [high])
-test_assert(__LINE__, strpos($edit_js, 'previewSeq') !== false, 'preview: edit.js guards response order with previewSeq (#341 review)');
+test_assert(__LINE__, strpos($preview_js, 'previewSeq') !== false, 'preview: edit.js guards response order with previewSeq (#341 review)');
 test_assert(__LINE__, strpos($edit_js, "addEventListener('resize'") !== false, 'preview: layout follows window resize (#341 review)');
 test_assert(__LINE__, strpos($edit_php, "kona3setConf('page_ext'") !== false, 'preview: ajax sets page_ext like the show action (#341 review)');
 $counter_php = file_get_contents($root . '/plugins/counter.inc.php');
@@ -110,10 +111,15 @@ test_assert(__LINE__, strpos($parts_header, '.edit_preview_body { line-height') 
 $drawer_js_src = file_get_contents($root . '/resource/drawer.js');
 test_assert(__LINE__, strpos($drawer_js_src, '.edit_preview_body { line-height') !== false, 'preview: drawer.js text-style injection covers the preview (#153 typography)');
 
+$edit_action = file_get_contents($root . '/action/edit.inc.php');
+$preview_pos = strpos($edit_action, "'edit_preview.js'");
+$edit_pos = strpos($edit_action, "'edit.js'");
+test_assert(__LINE__, $preview_pos !== false && $edit_pos !== false && $preview_pos < $edit_pos, 'preview: script loads before edit.js');
+
 // --- 見出し同期 (見出しだけをアンカーにしたスクロール同期) ---
 foreach (['findSourceHeadings', 'pairHeadings', 'buildHeadingSync', 'syncPreviewFromEditor', 'syncEditorFromPreview', 'jumpToHeading', 'initHeadingSync'] as $fn) {
-    test_assert(__LINE__, strpos($edit_js, 'function ' . $fn . '(') !== false, "preview: edit.js has {$fn}() (#153 heading sync)");
+    test_assert(__LINE__, strpos($preview_js, 'function ' . $fn . '(') !== false, "preview: edit_preview.js has {$fn}() (#153 heading sync)");
 }
-test_assert(__LINE__, strpos($edit_js, 'buildHeadingSync(body, sentText)') !== false, 'preview: heading pairs are rebuilt after each refresh (#153 heading sync)');
+test_assert(__LINE__, strpos($preview_js, 'buildHeadingSync(body, sentText)') !== false, 'preview: heading pairs are rebuilt after each refresh (#153 heading sync)');
 test_assert(__LINE__, strpos($edit_css, '.sync-current') !== false, 'preview: edit.css marks the current heading (#153 heading sync)');
 test_assert(__LINE__, strpos($edit_css, '.sync-linked') !== false, 'preview: edit.css marks linked headings clickable (#153 heading sync)');
