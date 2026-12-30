@@ -145,6 +145,7 @@ function kona3_action_edit()
     $kona3conf['js'][] = kona3getResourceURL('edit_search_core.js', TRUE);
     $kona3conf['js'][] = kona3getResourceURL('edit_replace_core.js', TRUE);
     $kona3conf['js'][] = kona3getResourceURL('edit_diff_core.js', TRUE);
+    $kona3conf['js'][] = kona3getResourceURL('edit_shortcut_core.js', TRUE);
     $kona3conf['js'][] = kona3getResourceURL('edit_conflict.js', TRUE);
     $kona3conf['js'][] = kona3getResourceURL('edit_ai_core.js', TRUE);
     $kona3conf['js'][] = kona3getResourceURL('edit_preview.js', TRUE);

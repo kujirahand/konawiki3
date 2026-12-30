@@ -103,16 +103,17 @@ test_assert(__LINE__, strpos($edit_action, '# USER_PROMPT2') !== FALSE, "AIひ�
 
 $edit_js = file_get_contents(KONA3_DIR_ENGINE . '/resource/edit.js');
 $edit_ai_core_js = file_get_contents(KONA3_DIR_ENGINE . '/resource/edit_ai_core.js');
+$edit_shortcut_core_js = file_get_contents(KONA3_DIR_ENGINE . '/resource/edit_shortcut_core.js');
 test_assert(__LINE__, strpos($edit_ai_core_js, 'function aiNormalizeJsonRow') !== FALSE, "AI結果表示: JSONキー正規化関数がある");
 test_assert(__LINE__, strpos($edit_ai_core_js, "'ErrorLocation'") !== FALSE, "AI結果表示: ErrorLocationキーをngとして扱う");
 test_assert(__LINE__, strpos($edit_ai_core_js, "'Correction'") !== FALSE, "AI結果表示: Correctionキーをokとして扱う");
 test_assert(__LINE__, strpos($edit_ai_core_js, "'Reason'") !== FALSE, "AI結果表示: Reasonキーをdescとして扱う");
 test_assert(__LINE__, strpos($edit_js, "getShortcutValue('editor_shortcut_temp_save')") !== FALSE, "編集ショートカット: 一時保存は設定値を使う");
 test_assert(__LINE__, strpos($edit_js, "getShortcutValue('editor_shortcut_new')") !== FALSE, "編集ショートカット: 新規は設定値を使う");
-test_assert(__LINE__, strpos($edit_js, "Boolean(e.altKey) !== wantsAlt") !== FALSE, "AIショートカット: 余分なAltキーを許可しない");
-test_assert(__LINE__, strpos($edit_js, "Boolean(e.shiftKey) !== wantsShift") !== FALSE, "AIショートカット: 余分なShiftキーを許可しない");
-test_assert(__LINE__, strpos($edit_js, "if (wantsCtrl && wantsMeta)") !== FALSE, "AIショートカット: CtrlとMetaの同時指定は無効にする");
-test_assert(__LINE__, strpos($edit_js, "if (e.ctrlKey && e.metaKey)") !== FALSE, "AIショートカット: Ctrl代替のCmdとCtrlの同時押しは許可しない");
+test_assert(__LINE__, strpos($edit_shortcut_core_js, "Boolean(e.altKey) !== wantsAlt") !== FALSE, "AIショートカット: 余分なAltキーを許可しない");
+test_assert(__LINE__, strpos($edit_shortcut_core_js, "Boolean(e.shiftKey) !== wantsShift") !== FALSE, "AIショートカット: 余分なShiftキーを許可しない");
+test_assert(__LINE__, strpos($edit_shortcut_core_js, "if (wantsCtrl && wantsMeta)") !== FALSE, "AIショートカット: CtrlとMetaの同時指定は無効にする");
+test_assert(__LINE__, strpos($edit_shortcut_core_js, "if (e.ctrlKey && e.metaKey)") !== FALSE, "AIショートカット: Ctrl代替のCmdとCtrlの同時押しは許可しない");
 
 $ja_rephrase_prompt = file_get_contents(KONA3_DIR_ENGINE . '/template/prompt/ja/rephrase.md');
 test_assert(__LINE__, strpos($ja_rephrase_prompt, '__INSTRUCTION__') !== FALSE, "AI標準プロンプト: 言い換えは指示の差し込み変数を持つ");
