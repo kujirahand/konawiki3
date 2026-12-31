@@ -98,6 +98,18 @@
     }
 }
 
+/* JS無効時はハンバーガーメニューやセクション編集ボタンは機能しないため非表示にする (#456) */
+@media (scripting: none) {
+    #drawer_wrapper,
+    .kona3-section-toggle,
+    .kona3-pagelist-tools {
+        display: none !important;
+    }
+    .kona3-masthead-inner {
+        padding-right: 1rem;
+    }
+}
+
 #drawer_wrapper nav.menuitems ul li.menu-separator {
     padding: 0;
     height: 12px;
@@ -131,9 +143,11 @@
     background: var(--kd-bg);
     color: var(--kd-fg);
     box-shadow: 0 8px 32px rgba(0,0,0,0.35);
-}
-.kona3-settings-dialog {
     position: relative;
+}
+/* 閉じている <dialog> や未対応ブラウザ (テキストブラウザ等) でも露出しないよう明示的に隠す (#456) */
+.kona3-settings-dialog:not([open]) {
+    display: none;
 }
 /* 右上の丸い閉じるボタン */
 .kona3-settings-dialog .kona3-dialog-x {

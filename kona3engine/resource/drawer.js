@@ -334,10 +334,13 @@ qq(function(){
   }
   updateTextStyleDisplay();
 
-  // --- 設定ダイアログの制御 (#330) ---
+  // --- 設定ダイアログの制御 (#330, #456) ---
   // ハンバーガーメニューの項目はダイアログを開くだけにし、調整はダイアログ内で行う
+  // 初期HTMLでは <dialog hidden> にしてスクリプト無効・CSS無効ブラウザでの露出を防ぎ、
+  // 開く直前に hidden を外し、閉じたときに戻す
   function openSettingsDialog(dlg) {
     if (!dlg) return;
+    dlg.removeAttribute('hidden');
     if (typeof dlg.showModal === 'function') {
       if (!dlg.open) { dlg.showModal(); }
     } else {
@@ -351,6 +354,7 @@ qq(function(){
     } else {
       dlg.removeAttribute('open');
     }
+    dlg.setAttribute('hidden', '');
   }
   function setupSettingsDialog(openId, dialogId, closeId) {
     const opener = document.getElementById(openId);
@@ -384,6 +388,10 @@ qq(function(){
     // ダイアログの背景(backdrop)クリックでも閉じる
     dlg.addEventListener('click', function(e) {
       if (e.target === dlg) { closeSettingsDialog(dlg); }
+    });
+    // Esc キー等でネイティブに閉じられたときも hidden を戻す (#456)
+    dlg.addEventListener('close', function() {
+      dlg.setAttribute('hidden', '');
     });
   }
   // --- ページ一覧ダイアログ ---
@@ -452,6 +460,9 @@ qq(function(){
     if (px) px.addEventListener('click', function() { closeSettingsDialog(pagelistDlg); });
     pagelistDlg.addEventListener('click', function(e) {
       if (e.target === pagelistDlg) { closeSettingsDialog(pagelistDlg); }
+    });
+    pagelistDlg.addEventListener('close', function() {
+      pagelistDlg.setAttribute('hidden', '');
     });
   }
   setupSettingsDialog('text_style_open', 'text_style_dialog', 'text_style_close');
