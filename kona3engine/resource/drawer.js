@@ -12,6 +12,11 @@ qq(function(){
   const nav = qq("nav.menuitems");
   if (!btn || !win || !nav) { return; }
 
+  const dialogMarkup = document.getElementById('drawer_dialog_markup');
+  if (dialogMarkup) {
+    dialogMarkup.insertAdjacentHTML('afterend', dialogMarkup.textContent);
+  }
+
   function toggleMenu() {
     if (btn.hasClass("open")) {
       closeMenu();
@@ -334,10 +339,13 @@ qq(function(){
   }
   updateTextStyleDisplay();
 
-  // --- 設定ダイアログの制御 (#330) ---
+  // --- 設定ダイアログの制御 (#330, #456) ---
   // ハンバーガーメニューの項目はダイアログを開くだけにし、調整はダイアログ内で行う
+  // ダイアログは hidden のまま DOM に追加し、
+  // 開く直前に hidden を外し、閉じたときに戻す
   function openSettingsDialog(dlg) {
     if (!dlg) return;
+    dlg.removeAttribute('hidden');
     if (typeof dlg.showModal === 'function') {
       if (!dlg.open) { dlg.showModal(); }
     } else {
@@ -351,6 +359,7 @@ qq(function(){
     } else {
       dlg.removeAttribute('open');
     }
+    dlg.setAttribute('hidden', '');
   }
   function setupSettingsDialog(openId, dialogId, closeId) {
     const opener = document.getElementById(openId);
@@ -384,6 +393,10 @@ qq(function(){
     // ダイアログの背景(backdrop)クリックでも閉じる
     dlg.addEventListener('click', function(e) {
       if (e.target === dlg) { closeSettingsDialog(dlg); }
+    });
+    // Esc キー等でネイティブに閉じられたときも hidden を戻す (#456)
+    dlg.addEventListener('close', function() {
+      dlg.setAttribute('hidden', '');
     });
   }
   // --- ページ一覧ダイアログ ---
@@ -452,6 +465,9 @@ qq(function(){
     if (px) px.addEventListener('click', function() { closeSettingsDialog(pagelistDlg); });
     pagelistDlg.addEventListener('click', function(e) {
       if (e.target === pagelistDlg) { closeSettingsDialog(pagelistDlg); }
+    });
+    pagelistDlg.addEventListener('close', function() {
+      pagelistDlg.setAttribute('hidden', '');
     });
   }
   setupSettingsDialog('text_style_open', 'text_style_dialog', 'text_style_close');
@@ -610,6 +626,12 @@ qq(function(){
       
       // Clone the document to safely manipulate DOM and generate shell HTML
       const docClone = document.documentElement.cloneNode(true);
+      // 次の読み込みでは元のマークアップからダイアログを再生成する (#456)。
+      if (dialogMarkup) {
+        docClone.querySelectorAll('#drawer_wrapper > .kona3-settings-dialog').forEach(function(dlg) {
+          dlg.remove();
+        });
+      }
       
       // 1. Remove the offline banner if it exists in the clone to avoid duplication
       const cloneBanner = docClone.querySelector('.kona3_offline_banner');
