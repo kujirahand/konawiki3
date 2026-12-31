@@ -44,12 +44,13 @@ test_assert(__LINE__, strpos($drawer_js, "setAttribute('hidden', '')") !== false
 test_assert(__LINE__, strpos($drawer_js, "addEventListener('close'") !== false,
     'drawer.js restores hidden attribute on native dialog close event (#456)');
 
-// 5. parts_header.html を実際に描画した HTML でも <dialog ... hidden> と <noscript> が出力されること
+// 5. 実際の HTML ではダイアログを script のデータブロックに格納する
 global $kona3conf;
 $backup = $kona3conf;
 $kona3conf['page'] = 'FrontPage';
 $kona3conf['static_mode'] = false;
 $kona3conf['edit_screen'] = false;
+$kona3conf['lang'] = 'en';
 try {
     ob_start();
     kona3template('parts_header.html', ['page_title' => 'FrontPage']);
@@ -57,7 +58,39 @@ try {
 } finally {
     $kona3conf = $backup;
 }
-test_eq(__LINE__, preg_match('/<dialog\b[^>]*\bid="text_style_dialog"[^>]*\bhidden\b/', $rendered), 1,
-    'rendered parts_header has hidden text_style_dialog (#456)');
+$markup_pattern = '~<script type="text/html" id="drawer_dialog_markup">(.*?)</script>~s';
+$has_markup = preg_match($markup_pattern, $rendered, $markup_match) === 1;
+test_assert(__LINE__, $has_markup, 'rendered header has an inert dialog markup block (#456)');
+foreach (['text_style_dialog', 'pagelist_dialog', 'cache_settings_dialog'] as $dlg_id) {
+    test_assert(__LINE__, strpos($markup_match[1] ?? '', 'id="' . $dlg_id . '"') !== false,
+        "{$dlg_id} is inside the inert markup block (#456)");
+}
+$without_markup = preg_replace($markup_pattern, '', $rendered);
+test_assert(__LINE__, stripos($without_markup, '<dialog') === false,
+    'rendered header has no dialog elements outside the data block (#456)');
 test_assert(__LINE__, strpos($rendered, '<noscript><style>') !== false,
     'rendered parts_header includes <noscript><style> (#456)');
+
+// Lynx は hidden を無視するため、利用できる環境ではテキスト表示も確認する
+$lynx = trim((string) shell_exec('command -v lynx 2>/dev/null'));
+if ($lynx !== '') {
+    $fixture = tempnam(sys_get_temp_dir(), 'kona3-noscript-');
+    test_assert(__LINE__, $fixture !== false, 'can create a Lynx fixture (#456)');
+    if ($fixture !== false) {
+        try {
+            file_put_contents($fixture, $rendered . '<main>Wiki body marker</main></body></html>');
+            $lines = [];
+            $status = 0;
+            exec(escapeshellarg($lynx) . ' -assume_charset=UTF-8 -dump -stdin < ' . escapeshellarg($fixture), $lines, $status);
+            $dump = implode("\n", $lines);
+            test_assert(__LINE__, $status === 0 && str_contains($dump, 'Wiki body marker'),
+                'Lynx displays the wiki body (#456)');
+            foreach (['This is a preview sample', 'Line Height 1.7', 'Clear Cache'] as $dialog_text) {
+                test_assert(__LINE__, !str_contains($dump, $dialog_text),
+                    "Lynx omits dialog content: {$dialog_text} (#456)");
+            }
+        } finally {
+            unlink($fixture);
+        }
+    }
+}

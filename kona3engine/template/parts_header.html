@@ -135,7 +135,9 @@
   </div>
   <!-- 透明な背景ウィンドウ(閉じる専用) -->
   <div id="drawer_background"></div>
-  <!-- 文字サイズと行間の設定ダイアログ (#330: スライダーで調整 / #456: hiddenでスクリプト無効・CSS無効ブラウザでも非表示) -->
+  <!-- hidden を解釈しないテキストブラウザにも設定を表示させない (#456) -->
+  <script type="text/html" id="drawer_dialog_markup">
+  <!-- 文字サイズと行間の設定ダイアログ (#330: スライダーで調整) -->
   <dialog id="text_style_dialog" class="kona3-settings-dialog kona3-text-style-dialog" aria-labelledby="text_style_title" hidden>
     <button type="button" id="text_style_close_x" class="kona3-dialog-x" aria-label="{{e: echo lang('Close') }}"><svg viewBox="0 0 24 24" width="16" height="16" aria-hidden="true" focusable="false"><path d="M6 6L18 18M18 6L6 18" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"/></svg></button>
     <h3 id="text_style_title">{{e: echo lang('Font Size & Line Height') }}</h3>
@@ -202,6 +204,7 @@
     </div>
   </dialog>
   {{ endif }}
+  </script>
 </div>
 <noscript><style>#drawer_wrapper,.kona3-section-toggle,.kona3-pagelist-tools{display:none!important}.kona3-masthead-inner{padding-right:1rem}</style></noscript>
 <!-- drawer.end -->

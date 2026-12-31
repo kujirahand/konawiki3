@@ -12,6 +12,11 @@ qq(function(){
   const nav = qq("nav.menuitems");
   if (!btn || !win || !nav) { return; }
 
+  const dialogMarkup = document.getElementById('drawer_dialog_markup');
+  if (dialogMarkup) {
+    dialogMarkup.insertAdjacentHTML('afterend', dialogMarkup.textContent);
+  }
+
   function toggleMenu() {
     if (btn.hasClass("open")) {
       closeMenu();
@@ -336,7 +341,7 @@ qq(function(){
 
   // --- 設定ダイアログの制御 (#330, #456) ---
   // ハンバーガーメニューの項目はダイアログを開くだけにし、調整はダイアログ内で行う
-  // 初期HTMLでは <dialog hidden> にしてスクリプト無効・CSS無効ブラウザでの露出を防ぎ、
+  // ダイアログは hidden のまま DOM に追加し、
   // 開く直前に hidden を外し、閉じたときに戻す
   function openSettingsDialog(dlg) {
     if (!dlg) return;
@@ -621,6 +626,12 @@ qq(function(){
       
       // Clone the document to safely manipulate DOM and generate shell HTML
       const docClone = document.documentElement.cloneNode(true);
+      // 次の読み込みでは元のマークアップからダイアログを再生成する (#456)。
+      if (dialogMarkup) {
+        docClone.querySelectorAll('#drawer_wrapper > .kona3-settings-dialog').forEach(function(dlg) {
+          dlg.remove();
+        });
+      }
       
       // 1. Remove the offline banner if it exists in the clone to avoid duplication
       const cloneBanner = docClone.querySelector('.kona3_offline_banner');
