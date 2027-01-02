@@ -364,7 +364,10 @@ function kona3epub_resolveUrl($url)
     list($body, $fragment) = array_pad(explode('#', $url, 2), 2, '');
     list($path, $query) = array_pad(explode('?', $body, 2), 2, '');
 
-    if ($path === $index || $path === $script || $path === './' . $script) {
+    // /wiki/index.php のようなサイトルート相対のURLも、同じWikiとして扱う
+    $indexPath = (string)parse_url($index, PHP_URL_PATH);
+    if (in_array($path, [$index, $script, './' . $script], true) ||
+        ($path !== '' && $path[0] === '/' && $path === $indexPath)) {
         $args = [];
         foreach (explode('&', $query) as $p) {
             if (strpos($p, '=') === false) {
@@ -935,7 +938,12 @@ function kona3epub_makeChapter(&$book, $page, $html)
             continue;
         }
         if (!$h->hasAttribute('id')) {
-            kona3epub_setId($chap, $h, 'k3-heading-' . ($i + 1));
+            // 本文にあるidと重ならない値を付ける (重なるとidが付かず、目次から移動できない)
+            $no = $i + 1;
+            while (isset($chap['ids']["k3-heading-$no"])) {
+                $no++;
+            }
+            kona3epub_setId($chap, $h, "k3-heading-$no");
         }
         $depth = min($level, $depth + 1); // 見出しレベルの飛びを詰める
         $chap['toc'][] = [$depth, kona3epub_plainText($h), $h->getAttribute('id')];

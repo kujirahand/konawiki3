@@ -11,35 +11,35 @@ $kona3conf['url.index'] = 'http://localhost/index.php';
 $kona3conf['scriptname'] = 'index.php';
 $kona3conf['enc_pagename'] = false;
 
-$epub_dir = KONA3_DIR_DATA . '/epubtest';
+$epub_dir = KONA3_DIR_DATA . '/kona3_epubtest';
 @mkdir($epub_dir . '/book', 0777, true);
 $epub_png = base64_decode('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNk+M9QDwADhgGAWjR9awAAAABJRU5ErkJggg==');
 file_put_contents($epub_dir . '/a.png', $epub_png);
 file_put_contents($epub_dir . '/fake.png', 'not an image');
 file_put_contents($epub_dir . '/book.txt',
     "■親の章\n本文 & <記号>\n#ref(a.png,w=200)\n#ref(a.png,w=100)\n#ref(fake.png)\n" .
-    "[[次の章:epubtest/book/ch1]] [[未収録:epubtest/other]] [[外部:https://example.com/?a=1&b=2]]\n" .
-    "●節A\n▲項A1\n●節B\n・1\n・・1-1\n・2\n#iflogin(ログイン限定の文)\n{{{\n<b>code</b> \x01\n}}}\n#include(epubtest/secret)\n");
+    "[[次の章:kona3_epubtest/book/ch1]] [[未収録:kona3_epubtest/other]] [[外部:https://example.com/?a=1&b=2]]\n" .
+    "●節A\n▲項A1\n●節B\n・1\n・・1-1\n・2\n#iflogin(ログイン限定の文)\n{{{\n<b>code</b> \x01\n}}}\n#include(kona3_epubtest/secret)\n");
 file_put_contents($epub_dir . '/book/ch1.md',
-    "## 二番目から始まる\n\n| A | B |\n|---|---:|\n| 1 | 2 |\n\n![外部画像](https://example.com/x.png)\n\n[戻る](epubtest/book)\n\n```\na < b\n```\n");
+    "## 二番目から始まる\n\n| A | B |\n|---|---:|\n| 1 | 2 |\n\n![外部画像](https://example.com/x.png)\n\n[戻る](kona3_epubtest/book)\n\n```\na < b\n```\n");
 file_put_contents($epub_dir . '/book/ch10.md', "# 十\n\nok\n");
 file_put_contents($epub_dir . '/book/ch2.md', "# 二\n\nok\n");
 file_put_contents($epub_dir . '/book/hidden.md', "# 非公開\n\nhidden\n");
 file_put_contents($epub_dir . '/secret.txt', "■秘密\n秘密の本文\n");
-kona3db_setPagePrivate('epubtest/book/hidden', true);
-kona3db_setPagePrivate('epubtest/secret', true);
+kona3db_setPagePrivate('kona3_epubtest/book/hidden', true);
+kona3db_setPagePrivate('kona3_epubtest/secret', true);
 kona3getAllPages(false, true);
 
 // --- 設定の検証 ---
 $input = ['title' => " 本の\n題名 ", 'author' => '著者', 'language' => 'ja', 'toc_depth' => '9',
-    'writing_mode' => 'vertical', 'toc_page' => 'yes', 'pages' => "epubtest/book\r\n\r\nepubtest/book/ch1\r\nepubtest/book\r\n"];
+    'writing_mode' => 'vertical', 'toc_page' => 'yes', 'pages' => "kona3_epubtest/book\r\n\r\nkona3_epubtest/book/ch1\r\nkona3_epubtest/book\r\n"];
 list($opts, $errors) = kona3epub_parseOptions($input);
 test_eq(__LINE__, $errors, [], 'epub: 正しい入力ではエラーなし');
 test_eq(__LINE__, $opts['title'], '本の 題名', 'epub: 書名の空白をまとめる');
-test_eq(__LINE__, $opts['pages'], ['epubtest/book', 'epubtest/book/ch1'], 'epub: 収録ページは順序を保ち、重複と空行を除く');
+test_eq(__LINE__, $opts['pages'], ['kona3_epubtest/book', 'kona3_epubtest/book/ch1'], 'epub: 収録ページは順序を保ち、重複と空行を除く');
 test_eq(__LINE__, $opts['toc_depth'], 3, 'epub: 目次の深さは1〜3');
 test_eq(__LINE__, $opts['keep_links'], false, 'epub: 未チェックは無効');
-list(, $errors) = kona3epub_parseOptions(['title' => '', 'language' => '"><x', 'pages' => "epubtest/none\n../private/x\n.meta/x"]);
+list(, $errors) = kona3epub_parseOptions(['title' => '', 'language' => '"><x', 'pages' => "kona3_epubtest/none\n../private/x\n.meta/x"]);
 test_eq(__LINE__, count($errors), 5, 'epub: 書名なし・不正な言語・存在しないページ・不正なページ名はエラー');
 list(, $errors) = kona3epub_parseOptions(['title' => ['a'], 'language' => 'ja', 'pages' => ['b']]);
 test_eq(__LINE__, count($errors), 2, 'epub: 配列で送られた値は空として扱う');
@@ -59,34 +59,36 @@ $epub_ch = ['ch10/1-hoge', 'ch3/1-hoge', 'ch2/1-hoge', 'ch1/10-last', 'ch1/2-fug
 foreach ($epub_ch as $n) {
     file_put_contents("$epub_dir/$n.md", "# title $n\n\nbody\n");
 }
-file_put_contents("$epub_dir/ch1/3-alias.md", "!!alias(epubtest/ch1)\n");
-file_put_contents(KONA3_DIR_DATA . '/FrontPage.md', "# front\n");
+file_put_contents("$epub_dir/ch1/3-alias.md", "!!alias(kona3_epubtest/ch1)\n");
+// 実データのディレクトリで実行されても既存のページに触れないよう、テスト用のトップページに切り替える
+$kona3conf['FrontPage'] = 'kona3_epubtest/z-front';
+file_put_contents("$epub_dir/z-front.md", "# front\n");
 kona3getAllPages(false, true);
-$order = ['epubtest/ch1', 'epubtest/ch1/1-hoge', 'epubtest/ch1/2-fuga', 'epubtest/ch1/10-last',
-    'epubtest/ch2/1-hoge', 'epubtest/ch3/1-hoge', 'epubtest/ch10/1-hoge'];
-test_eq(__LINE__, kona3epub_expandPages('epubtest/ch*'), [$order, []], 'epub: ワイルドカードは章・節の番号順になり、転送ページを除く');
-test_eq(__LINE__, kona3epub_expandPages('/^epubtest/ch\d+/'), [$order, []], 'epub: 正規表現では / をそのまま書ける');
-test_eq(__LINE__, kona3epub_expandPages('/CH2//i')[0], ['epubtest/ch2/1-hoge'], 'epub: 正規表現のiフラグ');
-test_eq(__LINE__, kona3epub_expandPages('epubtest/ch?/1-*.md')[0],
-    ['epubtest/ch1/1-hoge', 'epubtest/ch2/1-hoge', 'epubtest/ch3/1-hoge'], 'epub: ? は1文字。拡張子を付けてもよい');
-test_eq(__LINE__, kona3epub_expandPages("epubtest/ch3/1-hoge.md\nepubtest/ch*\n!epubtest/ch1*")[0],
-    ['epubtest/ch3/1-hoge', 'epubtest/ch2/1-hoge'], 'epub: 行の順に並べ、重複を除き、!の行を除外する');
+$order = ['kona3_epubtest/ch1', 'kona3_epubtest/ch1/1-hoge', 'kona3_epubtest/ch1/2-fuga', 'kona3_epubtest/ch1/10-last',
+    'kona3_epubtest/ch2/1-hoge', 'kona3_epubtest/ch3/1-hoge', 'kona3_epubtest/ch10/1-hoge'];
+test_eq(__LINE__, kona3epub_expandPages('kona3_epubtest/ch*'), [$order, []], 'epub: ワイルドカードは章・節の番号順になり、転送ページを除く');
+test_eq(__LINE__, kona3epub_expandPages('/^kona3_epubtest/ch\d+/'), [$order, []], 'epub: 正規表現では / をそのまま書ける');
+test_eq(__LINE__, kona3epub_expandPages('/CH2//i')[0], ['kona3_epubtest/ch2/1-hoge'], 'epub: 正規表現のiフラグ');
+test_eq(__LINE__, kona3epub_expandPages('kona3_epubtest/ch?/1-*.md')[0],
+    ['kona3_epubtest/ch1/1-hoge', 'kona3_epubtest/ch2/1-hoge', 'kona3_epubtest/ch3/1-hoge'], 'epub: ? は1文字。拡張子を付けてもよい');
+test_eq(__LINE__, kona3epub_expandPages("kona3_epubtest/ch3/1-hoge.md\nkona3_epubtest/ch*\n!kona3_epubtest/ch1*")[0],
+    ['kona3_epubtest/ch3/1-hoge', 'kona3_epubtest/ch2/1-hoge'], 'epub: 行の順に並べ、重複を除き、!の行を除外する');
 list($all, $errors) = kona3epub_expandPages('*');
 test_eq(__LINE__, $errors, [], 'epub: * で全ページ');
-test_eq(__LINE__, $all[0], 'FrontPage', 'epub: FrontPage が先頭');
+test_eq(__LINE__, $all[0], 'kona3_epubtest/z-front', 'epub: FrontPage が先頭');
 test_assert(__LINE__, !array_diff($order, $all), 'epub: * に全ての階層が含まれる');
-test_assert(__LINE__, !in_array('epubtest/book/hidden', $all, true) && !in_array('epubtest/secret', $all, true), 'epub: * に非公開ページを含まない');
-test_eq(__LINE__, kona3epub_expandPages('epubtest/secret')[0], ['epubtest/secret'], 'epub: 名前で指定した非公開ページは収録する');
+test_assert(__LINE__, !in_array('kona3_epubtest/book/hidden', $all, true) && !in_array('kona3_epubtest/secret', $all, true), 'epub: * に非公開ページを含まない');
+test_eq(__LINE__, kona3epub_expandPages('kona3_epubtest/secret')[0], ['kona3_epubtest/secret'], 'epub: 名前で指定した非公開ページは収録する');
 test_eq(__LINE__, count(kona3epub_expandPages("/(/\nnone*\nnone")[1]), 3, 'epub: 誤った正規表現と、見つからない指定はエラー');
 test_eq(__LINE__, kona3epub_expandPages('!x')[1], [lang('EPUB pages required')], 'epub: 除外だけの指定はエラー');
 test_assert(__LINE__, kona3epub_comparePages('a/02', 'a/10') < 0 && kona3epub_comparePages('a/010', 'a/2') > 0, 'epub: 0埋めの番号も数値順');
 
 // 章の境目をまたいでも、指定の順にページがつながる
-list($opts, ) = kona3epub_parseOptions(['title' => 't', 'language' => 'ja', 'pages' => 'epubtest/ch*', 'toc_page' => 'yes', 'toc_depth' => '1']);
+list($opts, ) = kona3epub_parseOptions(['title' => 't', 'language' => 'ja', 'pages' => 'kona3_epubtest/ch*', 'toc_page' => 'yes', 'toc_depth' => '1']);
 $files = kona3epub_makeFiles($opts);
 preg_match_all('/<itemref idref="(\w+)"/', $files['OEBPS/content.opf'], $m);
 test_eq(__LINE__, $m[1], ['nav', 'chap0', 'chap1', 'chap2', 'chap3', 'chap4', 'chap5', 'chap6'], 'epub: 読む順序 (spine)');
-$titles = array_map(function ($p) { return 'title ' . substr($p, strlen('epubtest/')); }, $order);
+$titles = array_map(function ($p) { return 'title ' . substr($p, strlen('kona3_epubtest/')); }, $order);
 foreach ($titles as $i => $t) {
     test_assert(__LINE__, strpos($files[sprintf('OEBPS/c%03d.xhtml', $i + 1)], ">$t</h1>") !== false, "epub: " . ($i + 1) . "番目は $t");
 }
@@ -98,7 +100,8 @@ foreach (array_merge($epub_ch, ['ch1/3-alias']) as $n) {
 foreach (['ch1', 'ch2', 'ch3', 'ch10'] as $d) {
     rmdir("$epub_dir/$d");
 }
-unlink(KONA3_DIR_DATA . '/FrontPage.md');
+unlink("$epub_dir/z-front.md");
+$kona3conf['FrontPage'] = isset($epub_saved_conf['FrontPage']) ? $epub_saved_conf['FrontPage'] : 'FrontPage';
 kona3getAllPages(false, true);
 list($opts, ) = kona3epub_parseOptions($input);
 
@@ -158,7 +161,7 @@ test_assert(__LINE__, strpos($opf, '<dc:creator>著者</dc:creator>') !== false,
 $opts['keep_links'] = true;
 $opts['cover'] = null;
 $files = kona3epub_makeFiles($opts);
-test_assert(__LINE__, strpos($files['OEBPS/c001.xhtml'], 'href="http://localhost/index.php?epubtest%2Fother&amp;show"') !== false,
+test_assert(__LINE__, strpos($files['OEBPS/c001.xhtml'], 'href="http://localhost/index.php?kona3_epubtest%2Fother&amp;show"') !== false,
     'epub: 設定すれば未収録ページへのリンクをWikiのURLで残す');
 test_assert(__LINE__, !isset($files['OEBPS/cover.xhtml']), 'epub: 表紙なし');
 
@@ -181,6 +184,24 @@ test_assert(__LINE__, strpos($x, 'href="c001.xhtml#z"') !== false && strpos($x, 
 test_assert(__LINE__, strpos($x, 'id="' . kona3epub_id('a b') . '"') !== false &&
     strpos($x, '#' . kona3epub_id('a b') . '"') !== false, 'epub: 使えないidは書き換え、リンクも合わせる');
 
+// 自動で付けるidが本文のidと重なっても、目次から移動できる (#460 レビュー)
+$epub_convert_toc = function ($html) use ($opts) {
+    $book = ['opts' => array_merge($opts, ['toc_depth' => 2]), 'files' => ['p' => 'c001.xhtml'], 'images' => []];
+    return kona3epub_makeChapter($book, 'p', $html);
+};
+$chap = $epub_convert_toc('<h1>t</h1><p id="k3-heading-2">a</p><h2>s1</h2><h2>s2</h2>');
+$ids = array_column($chap['toc'], 2);
+test_eq(__LINE__, $ids, ['k3-heading-1', 'k3-heading-3', 'k3-heading-4'], 'epub: 見出しに未使用のidを付ける');
+
+// サイトルート相対のWikiリンク (#460 レビュー)
+$epub_index = $kona3conf['url.index'];
+$kona3conf['url.index'] = 'http://localhost/wiki/index.php';
+$x = $epub_convert('<h1>t</h1><a href="/wiki/index.php?p&amp;show">in</a><a href="/wiki/index.php?q&amp;show">out</a><a href="/other/index.php?p&amp;show">other</a>');
+test_assert(__LINE__, strpos($x, '<a href="c001.xhtml">in</a>') !== false, 'epub: ルート相対のリンクも本の中を指す');
+test_assert(__LINE__, strpos($x, '<a href="http://localhost/wiki/index.php?q&amp;show">out</a>') !== false, 'epub: ルート相対の未収録リンクもWikiのURLで残せる');
+test_assert(__LINE__, strpos($x, '/other/') === false && strpos($x, '</a>other') !== false, 'epub: 別の場所のindex.phpはWikiのリンクにしない');
+$kona3conf['url.index'] = $epub_index;
+
 // --- 画像の取り込み範囲 ---
 test_eq(__LINE__, kona3epub_imageFile(KONA3_DIR_DATA . '/../private/x.png', false), false, 'epub: dataの外は読まない');
 test_eq(__LINE__, kona3epub_imageFile(KONA3_DIR_DATA . '/.meta/x.json', true), false, 'epub: 隠しファイルは読まない');
@@ -190,7 +211,7 @@ test_eq(__LINE__, kona3epub_imageType('<svg xmlns="http://www.w3.org/2000/svg"><
 // mermaidの図は、保存済みのSVGがあれば画像にする
 file_put_contents($epub_dir . '/fig.svg', '<svg xmlns="http://www.w3.org/2000/svg" width="1" height="1"/>');
 $mermaid = '<h1>t</h1><div class="svg kona3-mermaid-async"><pre class="mermaid">graph TD</pre>' .
-    '<div class="memo">図1 <span><a href="index.php?%2Fepubtest%2FFIG.svg&amp;data">(↓svg)</a></span></div></div>';
+    '<div class="memo">図1 <span><a href="index.php?%2Fkona3_epubtest%2FFIG.svg&amp;data">(↓svg)</a></span></div></div>';
 $x = $epub_convert(str_replace('FIG', 'fig', $mermaid));
 test_assert(__LINE__, strpos($x, '<img src="images/img001.svg" alt="図1"/><div class="memo">図1</div>') !== false, 'epub: mermaidの保存済みSVGを使う');
 $x = $epub_convert(str_replace('FIG', 'none', $mermaid));
@@ -228,7 +249,7 @@ foreach (["DATA", "PRIVATE", "CACHE"] as $i => $d) { define("KONA3_DIR_$d", $arg
 define("KONA3_DIR_INDEX", KONA3_DIR_CACHE);
 require $argv[1] . "/index.inc.php";
 require $argv[1] . "/kona3epub.inc.php";
-echo kona3epub_renderPage("epubtest/plugin");');
+echo kona3epub_renderPage("kona3_epubtest/plugin");');
 $out = [];
 exec(implode(' ', array_map('escapeshellarg', [PHP_BINARY, $epub_child, $epub_root, KONA3_DIR_DATA, KONA3_DIR_PRIVATE, KONA3_DIR_CACHE])) . ' 2>&1', $out, $code);
 $out = implode("\n", $out);
@@ -259,10 +280,17 @@ if ($node !== '') {
 foreach (['a.png', 'fake.png', 'book.txt', 'secret.txt', 'book/ch1.md', 'book/ch10.md', 'book/ch2.md', 'book/hidden.md'] as $f) {
     unlink("$epub_dir/$f");
 }
-kona3db_setPagePrivate('epubtest/book/hidden', false);
-kona3db_setPagePrivate('epubtest/secret', false);
+kona3db_setPagePrivate('kona3_epubtest/book/hidden', false);
+kona3db_setPagePrivate('kona3_epubtest/secret', false);
 rmdir("$epub_dir/book");
 rmdir($epub_dir);
+$epub_meta = dirname(kona3db_getPageMetaFile('kona3_epubtest/secret'));
+foreach (['secret', 'book/hidden'] as $f) {
+    @unlink("$epub_meta/$f.json");
+    @unlink("$epub_meta/$f.json.lock");
+}
+@rmdir("$epub_meta/book");
+@rmdir($epub_meta);
 kona3getAllPages(false, true);
 $kona3conf = $epub_saved_conf;
 if ($epub_saved_session === null) {
