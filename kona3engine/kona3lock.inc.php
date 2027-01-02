@@ -66,12 +66,8 @@ function kona3lock_load($path, $retry = 3, $usleep = 100000)
             return FALSE;
         }
         if (flock($fp, LOCK_SH)) {
-            $size = filesize($path);
-            if ($size > 0) {
-                $contents = fread($fp, $size);
-            } else {
-                $contents = '';
-            }
+            // filesize() はキャッシュされた古いサイズを返すことがあるため、終端まで読む
+            $contents = stream_get_contents($fp);
             flock($fp, LOCK_UN);
             fclose($fp);
             return $contents;
