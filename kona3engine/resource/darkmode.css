@@ -538,6 +538,17 @@ body.dark-theme #edit_drawer .edit_drawer_nav button {
   color: var(--k3d-text);
 }
 
+body.dark-theme #edit_drawer .edit_drawer_nav a.edit_drawer_link {
+  background-color: var(--k3d-field-bg);
+  border-color: var(--k3d-field-border);
+  color: var(--k3d-text);
+}
+
+body.dark-theme #edit_drawer .edit_drawer_nav a.edit_drawer_link:hover {
+  background-color: var(--k3d-button-hover-bg);
+  color: var(--k3d-button-hover-fg);
+}
+
 /* 上の通常色ルールが詳細度で勝ち、汎用の button:hover が効かないため専用に用意する (#379 review) */
 body.dark-theme #edit_drawer .edit_drawer_nav button:hover {
   background-color: var(--k3d-button-hover-bg);

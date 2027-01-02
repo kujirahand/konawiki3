@@ -222,6 +222,7 @@ function kona3_action_edit()
         "a_hash" => $a_hash,
         "page_title" => $page,
         "page_url" => kona3getPageURL($page, "show"),
+        "epub_url" => kona3getPageURL($page, "epub"),
         "edit_txt"  => $txt,
         "msg" => $msg,
         "conflict_diff" => isset($GLOBALS['kona3_conflict_diff']) ? $GLOBALS['kona3_conflict_diff'] : '',

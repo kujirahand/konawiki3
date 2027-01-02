@@ -1,0 +1,96 @@
+{{ include parts_header.html }}
+
+<style>
+.epub_form label.epub_label { display: block; margin: 1.2em 0 0.3em; font-weight: bold; }
+.epub_form input[type="text"], .epub_form textarea { box-sizing: border-box; width: 100%; max-width: 40em; }
+.epub_form .epub_choice { display: block; margin: 0.4em 0; }
+.epub_form .epub_note { margin: 0.3em 0; font-size: 0.85em; color: var(--k3-color-text-muted, #616e7c); }
+.epub_form .epub_tools { display: flex; flex-wrap: wrap; gap: 0.4em; align-items: center; margin: 0.5em 0; }
+.epub_form .epub_tools .pure-button { font-size: 0.85em; }
+.epub_form .epub_tools input[type="text"] { width: 16em; }
+.epub_form #epub_pages { white-space: pre; overflow: auto; }
+.epub_form .epub_submit { margin-top: 1.5em; }
+</style>
+
+<div id="wikimessage">
+  <div class="box">
+    <h2>{{'EPUB Output' | lang}}</h2>
+    {{ if $errors }}
+    <div class="error pad">
+      {{ for $errors as $e }}
+      <div>{{$e}}</div>
+      {{ endfor }}
+    </div>
+    {{ endif }}
+    <form method="post" action="{{$action_url}}" enctype="multipart/form-data" class="pure-form epub_form">
+      <input type="hidden" name="mode" value="build">
+      <input type="hidden" name="edit_token" value="{{$edit_token}}">
+
+      <label class="epub_label" for="epub_title">{{'EPUB title' | lang}}</label>
+      <input type="text" id="epub_title" name="title" value="{{$opts.title}}" maxlength="200" required>
+
+      <label class="epub_label" for="epub_author">{{'EPUB author' | lang}}</label>
+      <input type="text" id="epub_author" name="author" value="{{$opts.author}}" maxlength="200">
+
+      <label class="epub_label" for="epub_publisher">{{'EPUB publisher' | lang}}</label>
+      <input type="text" id="epub_publisher" name="publisher" value="{{$opts.publisher}}" maxlength="200">
+
+      <label class="epub_label" for="epub_language">{{'EPUB language' | lang}}</label>
+      <input type="text" id="epub_language" name="language" value="{{$opts.language}}" maxlength="20" required style="width: 8em;">
+
+      <label class="epub_label" for="epub_pages">{{'EPUB pages' | lang}}</label>
+      <div class="epub_note">{{'EPUB pages note' | lang}}</div>
+      <textarea id="epub_pages" name="pages" rows="14" wrap="off" required>{{$opts.patterns}}</textarea>
+      <div class="epub_tools">
+        <button type="button" id="epub_up" class="pure-button">↑ {{'EPUB move up' | lang}}</button>
+        <button type="button" id="epub_down" class="pure-button">↓ {{'EPUB move down' | lang}}</button>
+        <button type="button" id="epub_undo" class="pure-button" disabled>{{'EPUB undo' | lang}}</button>
+        <button type="button" id="epub_reset" class="pure-button">{{'EPUB reset pages' | lang}}</button>
+        <span class="epub_note">{{'EPUB page count' | lang}}: <span id="epub_page_count">{{$pages_count}}</span></span>
+      </div>
+      <div class="epub_tools">
+        <input type="text" id="epub_filter" placeholder="^memo/" aria-label="{{'EPUB filter' | lang}}"
+          data-invalid="{{'EPUB invalid regex' | lang}}" data-removed="{{'EPUB removed lines' | lang}}">
+        <button type="button" id="epub_filter_remove" class="pure-button">{{'EPUB filter remove' | lang}}</button>
+        <button type="button" id="epub_filter_keep" class="pure-button">{{'EPUB filter keep' | lang}}</button>
+      </div>
+      <div class="epub_note">{{'EPUB filter note' | lang}}</div>
+      <div id="epub_page_info" class="epub_note" aria-live="polite"></div>
+      <div id="epub_page_errors" class="error" aria-live="polite">{{ for $page_errors as $e }}<div>{{$e}}</div>{{ endfor }}</div>
+      <div class="epub_tools">
+        <button type="button" id="epub_expand" class="pure-button">{{'EPUB expand' | lang}}</button>
+        <span class="epub_note">{{'EPUB expand note' | lang}}</span>
+      </div>
+
+      <label class="epub_label" for="epub_cover">{{'EPUB cover' | lang}}</label>
+      <input type="file" id="epub_cover" name="cover" accept="image/jpeg,image/png,image/gif">
+
+      <label class="epub_label" for="epub_writing_mode">{{'EPUB writing mode' | lang}}</label>
+      <select id="epub_writing_mode" name="writing_mode">
+        <option value="horizontal">{{'EPUB horizontal' | lang}}</option>
+        <option value="vertical"{{ if $opts['writing_mode'] == 'vertical' }} selected{{ endif }}>{{'EPUB vertical' | lang}}</option>
+      </select>
+
+      <label class="epub_label" for="epub_toc_depth">{{'EPUB toc depth' | lang}}</label>
+      <select id="epub_toc_depth" name="toc_depth">
+        <option value="1"{{ if $opts['toc_depth'] == 1 }} selected{{ endif }}>1</option>
+        <option value="2"{{ if $opts['toc_depth'] == 2 }} selected{{ endif }}>2</option>
+        <option value="3"{{ if $opts['toc_depth'] == 3 }} selected{{ endif }}>3</option>
+      </select>
+
+      <label class="epub_label">{{'EPUB options' | lang}}</label>
+      <label class="epub_choice"><input type="checkbox" name="toc_page" value="yes"{{ if $opts['toc_page'] }} checked{{ endif }}> {{'EPUB toc page' | lang}}</label>
+      <label class="epub_choice"><input type="checkbox" name="break_h1" value="yes"{{ if $opts['break_h1'] }} checked{{ endif }}> {{'EPUB break h1' | lang}}</label>
+      <label class="epub_choice"><input type="checkbox" name="keep_links" value="yes"{{ if $opts['keep_links'] }} checked{{ endif }}> {{'EPUB keep links' | lang}}</label>
+
+      <div class="epub_note">{{'EPUB visitor note' | lang}}</div>
+      <div class="epub_submit">
+        <button type="submit" class="pure-button pure-button-primary">{{'EPUB download' | lang}}</button>
+        <a class="pure-button" href="{{$edit_url}}">{{'EPUB back to edit' | lang}}</a>
+      </div>
+    </form>
+  </div>
+</div>
+<div style="clear:both;"></div>
+
+{{ include parts_footer.html }}
