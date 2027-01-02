@@ -66,10 +66,9 @@ You can easily install Konawiki3 if you have a web server that can run PHP.
 ```sh
 # clone the repository
 git clone https://github.com/kujirahand/konawiki3.git
+cd konawiki3
 # chmod the data, cache, and private directories
-chmod 766 data
-chmod 766 cache
-chmod 766 private
+chmod 755 data cache private
 ```
 
 ### Installing on a Hosting Server with an Uploader
@@ -80,10 +79,16 @@ chmod 766 private
 4. Open `index.php` in your browser, create an administrator user, and configure the site.
 
 ```sh
-chmod 766 data
-chmod 766 cache
-chmod 766 private
+chmod 755 data cache private
 ```
+
+`755` is enough when PHP runs as the owner of the files, as on many hosting servers. If the web server runs as a different user (for example `www-data`), make that user the owner of the whole directory. Konawiki3 also creates files such as `kona3dir.def.php` in the top directory on first access.
+
+```sh
+sudo chown -R www-data:www-data /path/to/konawiki3
+```
+
+Do not use `766`: it removes the execute permission that other users need to enter a directory.
 
 For details, see the [installation guide](https://kujirahand.com/konawiki3/index.php?install).
 
@@ -124,12 +129,21 @@ chown -R www-data:www-data /path/to/wiki
 Run the following command in your terminal to start Konawiki3. This runs Konawiki3 using PHP's built-in local server.
 
 ```sh
-docker-compose up
+docker-compose up --build
+```
+
+Open `http://localhost:8899` in your browser. Pages are stored in `./data` and settings in `./private` on the host, so they remain after the container is recreated.
+
+If you used an older `docker-compose.yml`, which had no volumes, your pages exist only inside the old container. Copy them to the host **before** updating the container:
+
+```sh
+docker-compose cp app:/var/www/html/data/. ./data
+docker-compose cp app:/var/www/html/private/. ./private
 ```
 
 ### Web Server Notes (Blocking Access to Internal Directories)
 
-On Apache, `.htaccess` files in `data/`, `private/` and `docs/` deny direct access. Servers that ignore `.htaccess` (such as nginx) need an equivalent rule in the server configuration. In particular, the files in `docs/` reveal the version of Konawiki3 by their presence, so deny access to `docs/` as well.
+On Apache, `.htaccess` files in `data/`, `private/` and `docs/` deny direct access. Servers that ignore `.htaccess` (such as nginx) need an equivalent rule in the server configuration. PHP's built-in server also ignores them, so start it with the bundled router: `php -S localhost:8899 script/router.php` (the Docker setup already does this). In particular, the files in `docs/` reveal the version of Konawiki3 by their presence, so deny access to `docs/` as well.
 
 ```nginx
 location ~ ^/(data|private|docs)/ {

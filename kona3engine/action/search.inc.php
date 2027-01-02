@@ -2,10 +2,10 @@
 include_once dirname(dirname(__FILE__)).'/kona3lib.inc.php';
 include_once __DIR__.'/show.inc.php';
 // $kona3conf['search.exclude'] に検索除外対象ディレクトリを記述可能
-global $_search_exclude;
+global $kona3conf, $_search_exclude;
 $_search_exclude = empty($kona3conf['search.exclude']) 
     ? array('vendor', 'node_modules') 
-    : $kona3konf['search.exclude'];
+    : $kona3conf['search.exclude'];
 
 
 function kona3_action_search() {
@@ -86,7 +86,7 @@ function kona3search($key, &$result, $dir, $search_body, $level = 0) {
     if ($f == "." || $f == "..") continue;
     if (is_dir($f)) {
       $dirname = basename($f);
-      if (array_search($dirname, $_search_exclude)) continue;
+      if (in_array($dirname, $_search_exclude, TRUE)) continue;
       kona3search($key, $result, $f, $search_body, $level + 1);
       continue;
     }

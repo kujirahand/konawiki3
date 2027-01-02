@@ -1,0 +1,8 @@
+# ホスト側の実データや、ホストの絶対パスを含む生成ファイルをイメージに入れない
+.git
+data
+private
+cache
+dist
+kona3dir.def.php
+konawiki3.ini.php

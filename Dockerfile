@@ -30,4 +30,5 @@ RUN mkdir -p /var/www/html/data \
 WORKDIR /var/www/html
 EXPOSE 8899
 
-CMD ["php", "-S", "0.0.0.0:8899"]
+# PHP内蔵サーバーは .htaccess を無視するため、router.php で data/ private/ などへの直接アクセスを拒否する
+CMD ["php", "-S", "0.0.0.0:8899", "script/router.php"]
