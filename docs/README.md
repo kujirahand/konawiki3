@@ -29,6 +29,10 @@
 
 - [EPUB出力](epub.md)
 
+## サーバーの設定
+
+- [HTTPSリバースプロキシの設定](reverse_proxy.md)
+
 ## 移行
 
 - [KonaWiki2 から KonaWiki3 への移行ガイド](kona2to3-upgrade.md)

@@ -35,12 +35,6 @@ Konawiki3 lets you configure many settings through the admin page. You do not ne
 These settings include site appearance, user management, and plugin enablement.
 After logging in as an administrator, open the configuration page to customize how the site works.
 
-### HTTPS reverse proxies
-
-When a reverse proxy terminates TLS, KonaWiki3 uses `X-Forwarded-Proto: https` to generate HTTPS URLs only if the connection comes from an address in the `Trusted Proxy IPs` setting. The default, `127.0.0.1,::1`, supports local proxies such as Tailscale Serve. Specify comma-separated IPv4 or IPv6 addresses or CIDR ranges (for example, `172.16.0.0/12`); an empty value disables trust. IPv4-mapped IPv6 addresses are treated as IPv4. Trust only the smallest ranges containing your proxies, and configure each proxy to overwrite the incoming header. Other local processes can also spoof headers over loopback, so consider who can connect directly to the application.
-
-Only a single `https` value is accepted. For multiple proxy hops that produce a value such as `https,http`, configure the last trusted proxy to normalize it to one protocol. The `Forwarded` header is not supported.
-
 ## AI Writing Assistance
 
 Konawiki3 includes AI writing assistance features. These include text summarization, proofreading, sentence rephrasing, and automatic continuation of writing.
@@ -151,6 +145,8 @@ location ~ ^/(data|private|docs)/ {
 }
 ```
 
+If you run Konawiki3 behind a proxy that terminates TLS, see [HTTPS reverse proxies](docs/reverse_proxy.md#english).
+
 ## Installing Libraries (Optional)
 
 If you want to use features such as Git saving or simple PDF generation, install the libraries with Composer.
@@ -200,7 +196,14 @@ This lets you maintain plugins in a separate repository. See [docs/plugins.md](d
 
 ## EPUB Export
 
-Open the edit page, choose "EPUB export" in the tool menu, set the title, pages, cover and so on, and download the EPUB 3 file. The PHP extensions `zip` and `dom` are required. See [docs/epub.md](docs/epub.md) for details.
+You can download Wiki pages as an e-book (EPUB 3). It suits technical books split into files such as `ch1/1-intro.md` and `ch1/2-setup.md`: the pages are joined in chapter order, and the table of contents is built from the headings.
+
+1. Log in, open the edit page of any page, and choose "EPUB export" in the tool menu.
+2. Set the title, author, cover image, writing direction (horizontal or vertical) and so on.
+3. All pages are listed one per line. Reorder or delete lines, or narrow them down with a regular expression.
+4. Press "Download EPUB".
+
+The PHP extensions `zip` and `dom` are required. See [docs/epub.md](docs/epub.md) (Japanese) for details.
 
 ## Static HTML Output (Optional)
 
