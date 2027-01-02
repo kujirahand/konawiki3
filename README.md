@@ -198,6 +198,10 @@ This lets you maintain plugins in a separate repository. See [docs/plugins.md](d
 1. Open the configuration page and set PDF output to TRUE.
 2. If mojibake (garbled characters) occurs, place font files (`.ttf`) in `./vendor/fonts`. - [PDF output manual](https://kujirahand.com/konawiki3/index.php?PDF%E5%87%BA%E5%8A%9B%E6%A9%9F%E8%83%BD)
 
+## EPUB Export
+
+Open the edit page, choose "EPUB export" in the tool menu, set the title, pages, cover and so on, and download the EPUB 3 file. The PHP extensions `zip` and `dom` are required. See [docs/epub.md](docs/epub.md) for details.
+
 ## Static HTML Output (Optional)
 
 Konawiki3 can export all public pages as static HTML, so that viewing does not need PHP. Editing stays on the PHP side.

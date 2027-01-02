@@ -25,6 +25,10 @@
 
 - [静的Wiki出力 仕様](static_wiki.md)
 
+## 電子書籍
+
+- [EPUB出力](epub.md)
+
 ## 移行
 
 - [KonaWiki2 から KonaWiki3 への移行ガイド](kona2to3-upgrade.md)

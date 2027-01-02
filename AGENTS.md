@@ -65,6 +65,7 @@ konawiki3/
 | `attach.inc.php` | `attach` | ファイル添付 |
 | `pdf.inc.php` | `pdf` | PDF出力 |
 | `print.inc.php` | `print` | 印刷用表示 |
+| `epub.inc.php` | `epub` | EPUB出力 (設定画面とダウンロード) |
 | `plugin.inc.php` | `plugin` | プラグイン管理 |
 | `text.inc.php` | `text` | テキスト出力 |
 | `data.inc.php` | `data` | データ管理 |

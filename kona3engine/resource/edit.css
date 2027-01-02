@@ -377,6 +377,24 @@ textarea#edit_txt:focus {
   box-sizing: border-box;
 }
 
+/* button と同じ見た目のリンク (別画面へ移動する項目) */
+#edit_drawer .edit_drawer_nav a.edit_drawer_link {
+  display: flex;
+  align-items: center;
+  min-height: 48px;
+  padding: 12px 14px;
+  border: 1px solid var(--k3-color-border, #e4e7eb);
+  border-radius: 8px;
+  background: var(--k3-color-bg, #ffffff);
+  color: var(--k3-color-text, #1f2933);
+  box-sizing: border-box;
+  text-decoration: none;
+}
+
+#edit_drawer .edit_drawer_nav a.edit_drawer_link:hover {
+  background: var(--k3-color-accent-subtle, #e8f0fb);
+}
+
 #edit_drawer .edit_drawer_nav button:hover {
   border-color: var(--k3-color-border, #e4e7eb);
   background: var(--k3-color-accent-subtle, #e8f0fb);
