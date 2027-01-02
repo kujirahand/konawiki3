@@ -67,10 +67,9 @@ PHPが動作するWebサーバーがあれば、Konawiki3を簡単にインス�
 ```sh
 # clone the repository
 git clone https://github.com/kujirahand/konawiki3.git
+cd konawiki3
 # chmod the data, cache, and private directories
-chmod 766 data
-chmod 766 cache
-chmod 766 private
+chmod 755 data cache private
 ```
 
 
@@ -82,10 +81,16 @@ chmod 766 private
 4. ブラウザで `index.php` にアクセスして、管理者ユーザーを作成し、設定を行う
 
 ```sh
-chmod 766 data
-chmod 766 cache
-chmod 766 private
+chmod 755 data cache private
 ```
+
+多くのレンタルサーバーのように、PHPがファイルの所有者の権限で動く場合は `755` で十分です。Webサーバーが別のユーザー(たとえば `www-data`)で動く場合は、ディレクトリ全体の所有者をそのユーザーにしてください。初回アクセス時に `kona3dir.def.php` などがトップディレクトリにも作成されます。
+
+```sh
+sudo chown -R www-data:www-data /path/to/konawiki3
+```
+
+`766` は指定しないでください。他のユーザーがディレクトリに入るための実行権限がなくなります。
 
 詳しくは、[インストール手順](https://kujirahand.com/konawiki3/index.php?install)も参照してください。
 
@@ -126,12 +131,21 @@ chown -R www-data:www-data /path/to/wiki
 ターミナルから以下のコマンドを実行すると起動します。PHPのローカルサーバー機能を利用してKonawiki3を実行します。
 
 ```sh
-docker-compose up
+docker-compose up --build
+```
+
+ブラウザで `http://localhost:8899` を開きます。ページはホスト側の `./data`、設定は `./private` に保存されるため、コンテナを作り直しても消えません。
+
+ボリュームの設定がない以前の `docker-compose.yml` を使っていた場合、ページは古いコンテナの中にしかありません。コンテナを更新する**前に**、ホスト側へコピーしてください。
+
+```sh
+docker-compose cp app:/var/www/html/data/. ./data
+docker-compose cp app:/var/www/html/private/. ./private
 ```
 
 ### Webサーバーの設定について (内部ディレクトリへのアクセス拒否)
 
-Apacheでは、`data/`、`private/`、`docs/` に置いた `.htaccess` により直接アクセスが拒否されます。nginx など `.htaccess` が効かないサーバーでは、同等の設定をサーバー側で行う必要があります。特に `docs/` はファイルの有無からKonawiki3のバージョンが推測できてしまうため、`docs/` へのアクセスも拒否してください。
+Apacheでは、`data/`、`private/`、`docs/` に置いた `.htaccess` により直接アクセスが拒否されます。nginx など `.htaccess` が効かないサーバーでは、同等の設定をサーバー側で行う必要があります。PHPの内蔵サーバーでも `.htaccess` は効かないため、付属のルーターを指定して `php -S localhost:8899 script/router.php` のように起動してください(Dockerでは設定済みです)。特に `docs/` はファイルの有無からKonawiki3のバージョンが推測できてしまうため、`docs/` へのアクセスも拒否してください。
 
 ```nginx
 location ~ ^/(data|private|docs)/ {

@@ -357,15 +357,17 @@ test_eq(__LINE__, $cond_a, $cond_b, "test_eq example");
 
 ```bash
 # Docker Compose で起動
-docker-compose up
+docker-compose up --build
 
-# ブラウザで http://localhost:8080 にアクセス
+# ブラウザで http://localhost:8899 にアクセス
 ```
 
 ### ファイルパーミッション
 
 ```bash
-chmod 766 data cache private
+chmod 755 data cache private
+# Webサーバーが別ユーザーで動く場合は、全体の所有者を合わせる
+# sudo chown -R www-data:www-data /path/to/konawiki3
 ```
 
 ### 初期設定
